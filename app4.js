@@ -111,10 +111,15 @@ function costModule(u, P) {
   if (t === 'door1' || t === 'wall1') { shelf(); door(W - 4, H - 4); }
   else if (t === 'door2' || t === 'wall2') { shelf(); const fw = (W - 6) / 2; door(fw, H - 4); door(fw, H - 4); }
   else if (t === 'mezz') { const fw = (W - 6) / 2; door(fw, H - 4); door(fw, H - 4); }
+  else if (t === 'wallFold') { const hf = (H - 7) / 2; shelf(); front(W - 4, hf); front(W - 4, hf); r.handles += 1; r.lift += liftPrice(); r.liftN += 1; }
+  else if (t === 'wallParallel') { shelf(); front(W - 4, H - 4); r.handles += 1; r.lift += liftPrice(); r.liftN += 1; }
+  else if (t === 'wallPull') { front(W - 4, H - 4); r.handles += 1; r.drawers += 1; r.lift += liftPrice(); r.liftN += 1; }
+  else if (t === 'wallDry') { body(W - 2 * T, 80); body(W - 2 * T, 80); if (W <= 600) door(W - 4, H - 4); else { const fw = (W - 6) / 2; door(fw, H - 4); door(fw, H - 4); } }
+  else if (t === 'wallGlass') { shelf(); if (W <= 600) door(W - 4, H - 4); else { const fw = (W - 6) / 2; door(fw, H - 4); door(fw, H - 4); } }
+  else if (t === 'wallOpen') { shelf(); shelf(); }
   else if (t === 'wallLift') { shelf(); front(W - 4, H - 4); r.handles += 1; r.lift += liftPrice(); r.liftN += 1; }
-  else if (t === 'corner' || t === 'cornerCar') {
-    if (t === 'corner') shelf();
-    else { const cr = Math.min(250, (D - 60) / 2); r.body += 2 * Math.PI * cr * cr / 1e6; edgeB(2 * 2 * Math.PI * cr); }
+  else if (t === 'corner') {
+    shelf();
     const doorW = Math.min(600, Math.max(350, W - 650)), blindW = W - doorW - 6;
     front(blindW, H - 4); door(doorW, H - 4);
   } else if (t === 'drawers2' || t === 'drawers3') {
@@ -195,7 +200,7 @@ function costCalc(P, frontKey, mods, ctInfo, hingeKey, drawerKey, drawerName, hi
 // ==/PURE==
 
 // ---- сбор данных со сцены ----
-const COST_NAMES = { door1: 'Тумба 1 дверь', door2: 'Тумба 2 двери', drawers2: 'Тумба 2 ящика', drawers3: 'Тумба 3 ящика', corner: 'Угловая тумба', cornerCar: 'Угловая с каруселью', bottle: 'Бутылочница', sink: 'Тумба под мойку', drawerDoor1: 'Тумба ящик + 1 дверь', drawerDoor2: 'Тумба ящик + 2 двери', oven: 'Тумба под духовку', open: 'Открытая секция', tower: 'Пенал', wall1: 'Навесной 1 дверь', wall2: 'Навесной 2 двери', wallLift: 'Навесной с подъёмником', mezz: 'Антресоль' };
+const COST_NAMES = { door1: 'Тумба 1 дверь', door2: 'Тумба 2 двери', drawers2: 'Тумба 2 ящика', drawers3: 'Тумба 3 ящика', corner: 'Угловая тумба', bottle: 'Бутылочница', sink: 'Тумба под мойку', drawerDoor1: 'Тумба ящик + 1 дверь', drawerDoor2: 'Тумба ящик + 2 двери', oven: 'Тумба под духовку', open: 'Открытая секция', tower: 'Пенал', wall1: 'Навесной 1 дверь', wall2: 'Навесной 2 двери', wallLift: 'Навесной с подъёмником', wallFold: 'Навесной складной фасад', wallParallel: 'Навесной параллельный подъём', wallPull: 'Навесной выдвижной (iMove)', wallDry: 'Навесной с сушкой', wallGlass: 'Навесной витрина', wallOpen: 'Навесной открытый', mezz: 'Антресоль' };
 const COST_WALLS = { back: 'задняя стена', left: 'левая стена', right: 'правая стена' };
 const CT_NAMES = { post: 'Столешница постформинг', compact: 'Столешница компакт-плита', stone: 'Столешница искусственный камень', quartz: 'Столешница кварц' };
 

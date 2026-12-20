@@ -1,0 +1,8 @@
+{
+  "appId": "com.kitchen.constructor",
+  "appName": "Конструктор кухонь",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  }
+}
