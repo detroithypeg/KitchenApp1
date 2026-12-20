@@ -234,6 +234,7 @@ let presentMode = false;
 
 // ---- размещение по стенам, стыковка ----
 const GAP = 60, SNAP = 70, FP_W = 50, TOWER_GAP = 10;
+function isCorner(t) { return t === 'corner' || t === 'cornerCar'; }
 function layerOf(u) { return (u.type === 'wall1' || u.type === 'wall2' || u.type === 'wallLift' || u.type === 'mezz') ? 'up' : 'floor'; }
 function modGap(u) { return (u.type === 'tower' || layerOf(u) === 'up') ? TOWER_GAP : GAP; }
 function footW(u) { return u.W + ((u.fp && u.fp !== 'none') ? FP_W : 0); }
@@ -444,8 +445,13 @@ function addHinges(pivot, side, doorH) { [100, doorH - 100].forEach(y => makeHin
 function facadeWidths(u) {
   const W = u.W;
   if (u.type === 'tower') return (u.upper === 'double') ? [(W - 6) / 2, (W - 6) / 2] : [W - 4];
+  if (u.type === 'bottle') return [W - 4];
+  if (u.type === 'sink') { const l = (W - 6) / 2; return [l, l]; }
+  if (u.type === 'drawerDoor1') return [W - 4, W - 4];
+  if (u.type === 'drawerDoor2') { const l = (W - 6) / 2; return [W - 4, l, l]; }
+  if (u.type === 'open') return [];
   if (u.type === 'door2' || u.type === 'wall2' || u.type === 'mezz') { const l = (W - 6) / 2; return [l, l]; }
-  if (u.type === 'corner') {
+  if (isCorner(u.type)) {
     const dW = Math.min(600, Math.max(350, W - 650));
     return u.side === 'left' ? [W - dW - 6, dW] : [dW, W - dW - 6];
   }
@@ -660,7 +666,7 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
   const old = group.userData || {};
   const isUp = (layerOf({ type }) === 'up');
   const side = old.side || 'left', wall = old.wall || 'back', s = old.s || 0;
-  const fp = (type === 'corner' || isUp) ? 'none' : (old.fp || 'none');
+  const fp = (isCorner(type) || isUp) ? 'none' : (old.fp || 'none');
   const upper = old.upper || 'single', upperHandle = old.upperHandle || 'right', lift = !!old.lift, liftH = old.liftH || 400;
   const mountY = old.mountY || 0;
   const liftMech = old.liftMech || 'none', liftOpen = old.liftOpen || 'handle';
@@ -669,7 +675,7 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
   group.userData = { type, W, H, D, T, Legs_H, side, wall, s, fp, upper, upperHandle, lift, liftH, liftMech, liftOpen, shelves, shelfGap, shelfStep, mountY, interactiveObjects: [] };
 
   const fw = facadeWidths(group.userData);
-  const label = makeLabel(type === 'tower'
+  const label = makeLabel(type === 'open' ? 'Открытая секция' : type === 'tower'
     ? 'Верх ' + Math.round(towerFacadeH(group.userData)) + ' мм'
     : 'Фасад ' + fw.map(v => Math.round(v * 10) / 10).join(' + ') + ' мм');
   label.position.set(W / 2, Legs_H + H + 80, D);
@@ -792,9 +798,21 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
     group.liftPivot = pF;
     buildLiftRig(group, pF, W, T, D, Legs_H + H, liftMech);
 
-  } else if (type === 'corner') {
-    makeBox(W - 2 * T - 2, T, D - 20, bodyMat, T + 1, midShelfY, 0, group);
+  } else if (isCorner(type)) {
+    if (type === 'corner') makeBox(W - 2 * T - 2, T, D - 20, bodyMat, T + 1, midShelfY, 0, group);
     const doorW = Math.min(600, Math.max(350, W - 650)), blindW = W - doorW - 6;
+    if (type === 'cornerCar') {
+      const cr = Math.min(250, (D - 60) / 2);
+      const cx = (side === 'left') ? W - T - cr - 10 : T + cr + 10, cz = D - 40 - cr;
+      const pole = cyl(12, H - 2 * T, railMat);
+      pole.position.set(cx, Legs_H + T + (H - 2 * T) / 2, cz);
+      group.add(pole);
+      [1, 2].forEach(k => {
+        const sh = cyl(cr, T, bodyMat);
+        sh.position.set(cx, Legs_H + T + k * (H - 2 * T) / 3, cz);
+        group.add(sh);
+      });
+    }
     if (side === 'left') {
       makeBox(blindW, H - 4, T, doorMat, 2, Legs_H + 2, D, group);
       addDoorLeaf(group, W - 2, Legs_H + 2, -doorW, doorW, H - 4, T, D, -1, -doorW + 18, H - 110, Math.PI / 2);
@@ -802,6 +820,56 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
       makeBox(blindW, H - 4, T, doorMat, doorW + 4, Legs_H + 2, D, group);
       addDoorLeaf(group, 2, Legs_H + 2, 0, doorW, H - 4, T, D, 1, doorW - 18, H - 110, -Math.PI / 2);
     }
+
+  } else if (type === 'sink') {
+    const leafW = (W - 6) / 2;
+    addDoorLeaf(group, 2, Legs_H + 2, 0, leafW, H - 4, T, D, 1, leafW - 18, hy, -Math.PI / 2);
+    addDoorLeaf(group, W - 2, Legs_H + 2, -leafW, leafW, H - 4, T, D, -1, -leafW + 18, hy, Math.PI / 2);
+
+  } else if (type === 'drawerDoor1' || type === 'drawerDoor2') {
+    const dfH = 180, yDr = Legs_H + H - 3 - dfH, doorH = yDr - 3 - (Legs_H + 2);
+    const ds = HARDWARE.drawer.find(x => x.id === currentDrawer) || HARDWARE.drawer[0];
+    makeBox(W - 2 * T - 2, T, D - 20, bodyMat, T + 1, Legs_H + T + doorH / 2, 0, group);
+    addDrawerUnit(group, W, D, T, yDr, dfH, W - 4, ds);
+    const dhy = doorH - 110;
+    if (type === 'drawerDoor1') {
+      addDoorLeaf(group, 2, Legs_H + 2, 0, W - 4, doorH, T, D, 1, W - 38, dhy, -Math.PI / 2);
+    } else {
+      const leafW = (W - 6) / 2;
+      addDoorLeaf(group, 2, Legs_H + 2, 0, leafW, doorH, T, D, 1, leafW - 18, dhy, -Math.PI / 2);
+      addDoorLeaf(group, W - 2, Legs_H + 2, -leafW, leafW, doorH, T, D, -1, -leafW + 18, dhy, Math.PI / 2);
+    }
+
+  } else if (type === 'oven') {
+    const ovenH = 600, yTop = Legs_H + H, shTop = yTop - ovenH, yO = shTop;
+    const ds = HARDWARE.drawer.find(x => x.id === currentDrawer) || HARDWARE.drawer[0];
+    makeBox(W - 2 * T, T, D, bodyMat, T, shTop - T, 0, group);
+    addDrawerUnit(group, W, D, T, Legs_H + 2, shTop - Legs_H - 4, W - 4, ds);
+    makeBox(W - 2 * T - 2, ovenH - 20, D - 60, applBodyMat, T + 1, yO + 10, 20, group);
+    makeBox(W - 5, ovenH - 5, 30, applGlassMat, 2.5, yO + 2.5, D - 15, group);
+    makeBox(W - 5, 75, 4, applSteelMat, 2.5, yO + 2.5 + 520, D + 15, group);
+    makeBox(Math.min(470, W - 130), 300, 3, applDarkMat, W / 2 - Math.min(470, W - 130) / 2, yO + 120, D + 15, group);
+    const ob = cyl(6, Math.min(420, W - 180), applSteelMat);
+    ob.rotation.z = Math.PI / 2; ob.position.set(W / 2, yO + 2.5 + 470, D + 45);
+    group.add(ob);
+    [-1, 1].forEach(sx => {
+      const p = cyl(4, 28, applSteelMat);
+      p.rotation.x = Math.PI / 2; p.position.set(W / 2 + sx * Math.min(190, (W - 220) / 2), yO + 2.5 + 470, D + 32);
+      group.add(p);
+    });
+
+  } else if (type === 'open') {
+    const inner = H - 2 * T;
+    [1, 2].forEach(k => makeBox(W - 2 * T - 2, T, D - 20, bodyMat, T + 1, Legs_H + T + k * inner / 3 - T / 2, 0, group));
+
+  } else if (type === 'bottle') {
+    const ds = HARDWARE.drawer.find(x => x.id === currentDrawer) || HARDWARE.drawer[0];
+    const fhB = H - 6;
+    addDrawerUnit(group, W, D, T, Legs_H + 3, fhB, W - 4, ds);
+    const dg = group.children[group.children.length - 1];
+    const bw = W - 2 * T - 40;
+    [0.25, 0.5, 0.75].forEach(k => makeBox(bw, 6, D - 50, railMat, T + 20, 12 + k * fhB, -(D - 50), dg));
+    [0, 1].forEach(i => makeBox(6, fhB - 60, 6, railMat, T + 20 + i * (bw - 6), 40, -30, dg));
 
   } else if (type === 'drawers2' || type === 'drawers3') {
     const n = (type === 'drawers2') ? 2 : 3, gap = 3;
