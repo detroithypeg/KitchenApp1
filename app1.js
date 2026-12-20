@@ -1,0 +1,812 @@
+// ===== app1.js: сцена, материалы, комната, размещение, построение модулей =====
+const container = document.getElementById('canvas-container');
+
+// ---- индикатор загрузки ----
+let firstLoadDone = false, pendingLoads = false;
+const loaderEl = document.getElementById('loader'), badgeEl = document.getElementById('load-badge');
+function finishInitialLoad() {
+  if (firstLoadDone) return;
+  firstLoadDone = true;
+  loaderEl.classList.add('hide');
+  setTimeout(() => { loaderEl.style.display = 'none'; }, 500);
+}
+THREE.DefaultLoadingManager.onStart = () => { pendingLoads = true; if (firstLoadDone) badgeEl.style.display = 'flex'; };
+THREE.DefaultLoadingManager.onProgress = (url, loaded, total) => {
+  const pct = total ? Math.round(loaded / total * 100) : 0;
+  if (!firstLoadDone) {
+    document.getElementById('loader-fill').style.width = pct + '%';
+    document.getElementById('loader-text').textContent = 'Загрузка сцены… ' + pct + '%';
+  } else {
+    badgeEl.style.display = 'flex';
+    document.getElementById('load-badge-text').textContent = 'Загрузка текстур… ' + loaded + ' из ' + total;
+  }
+};
+THREE.DefaultLoadingManager.onLoad = () => { pendingLoads = false; badgeEl.style.display = 'none'; finishInitialLoad(); };
+THREE.DefaultLoadingManager.onError = (url) => { console.warn('Не удалось загрузить:', url); };
+setTimeout(finishInitialLoad, 8000);
+
+// ---- сцена ----
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 10, 20000);
+camera.position.set(1500, 1500, 3200);
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setClearColor(0x000000, 0);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+container.appendChild(renderer.domElement);
+renderer.domElement.style.touchAction = 'none';
+
+(function () {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.45, '#cfd6df'); grad.addColorStop(0.5, '#555555'); grad.addColorStop(1, '#222222');
+  g.fillStyle = grad; g.fillRect(0, 0, 512, 256);
+  g.fillStyle = '#ffffff';
+  for (let i = 0; i < 6; i++) g.fillRect(i * 90 + 20, 40, 30, 90);
+  const tex = new THREE.CanvasTexture(c);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  scene.environment = new THREE.PMREMGenerator(renderer).fromEquirectangular(tex).texture;
+})();
+
+if (THREE.RGBELoader) {
+  new THREE.RGBELoader().setDataType(THREE.UnsignedByteType).load('textures/env/env.hdr', (tex) => {
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    const pm = new THREE.PMREMGenerator(renderer);
+    scene.environment = pm.fromEquirectangular(tex).texture;
+    tex.dispose(); pm.dispose();
+  }, undefined, () => {});
+}
+
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI / 2 - 0.02;
+controls.minDistance = 600;
+controls.maxDistance = 9000;
+controls.target.set(1500, 450, 250);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xb8b0a4, 0.5));
+const dirLight = new THREE.DirectionalLight(0xffffff, 0.7);
+dirLight.position.set(2500, 3800, 3200);
+dirLight.target.position.set(1500, 0, 300);
+scene.add(dirLight.target);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.set(2048, 2048);
+Object.assign(dirLight.shadow.camera, { left: -5000, right: 5000, top: 5000, bottom: -5000, near: 100, far: 12000 });
+dirLight.shadow.bias = -0.0005;
+scene.add(dirLight);
+
+// ---- материалы ----
+const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf1f2f6, roughness: 0.5 });
+const doorMat = new THREE.MeshStandardMaterial({ color: 0xc49a62, roughness: 0.5 });
+const hdfMat = new THREE.MeshLambertMaterial({ color: 0xc9b79a });
+const legMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.2, metalness: 0.8 });
+const handleMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.3, metalness: 0.6 });
+const skirtMat = new THREE.MeshStandardMaterial({ color: 0xf4f2ee, roughness: 0.6 });
+const hingeMat = new THREE.MeshStandardMaterial({ color: 0xc8cdd2, roughness: 0.35, metalness: 0.9 });
+const railMat = new THREE.MeshStandardMaterial({ color: 0x9a9fa5, roughness: 0.4, metalness: 0.8 });
+const edgeMat = new THREE.LineBasicMaterial({ color: 0x555555 });
+const applGlassMat = new THREE.MeshStandardMaterial({ color: 0x17181b, roughness: 0.25, metalness: 0.3 });
+const applDarkMat = new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.15, metalness: 0.4 });
+const applSteelMat = new THREE.MeshStandardMaterial({ color: 0xbfc3c8, roughness: 0.35, metalness: 0.85 });
+const applBodyMat = new THREE.MeshStandardMaterial({ color: 0x3a3c40, roughness: 0.7, metalness: 0.2 });
+const drawerMats = {};
+function drawerMat(color) {
+  if (!drawerMats[color]) drawerMats[color] = new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.5 });
+  return drawerMats[color];
+}
+
+const SURF_DIFFUSE = 0.55;
+function setSurface(mat, color, tex) {
+  const c = new THREE.Color(color);
+  mat.map = tex || null;
+  mat.emissiveMap = tex || null;
+  mat.color.copy(c).multiplyScalar(SURF_DIFFUSE);
+  mat.emissive.copy(c).multiplyScalar(1 - SURF_DIFFUSE);
+  if ('envMapIntensity' in mat) mat.envMapIntensity = 0.35;
+  mat.needsUpdate = true;
+}
+setSurface(doorMat, 0xc49a62);
+setSurface(bodyMat, 0xf1f2f6);
+setSurface(hdfMat, 0xc9b79a);
+
+const wallMats = {
+  left: new THREE.MeshLambertMaterial({ color: 0x000000 }),
+  right: new THREE.MeshLambertMaterial({ color: 0x000000 }),
+  back: new THREE.MeshLambertMaterial({ color: 0x000000 })
+};
+function paintWall(hex) {
+  const c = new THREE.Color(hex);
+  Object.values(wallMats).forEach(m => { m.color.copy(c).multiplyScalar(0.4); m.emissive.copy(c).multiplyScalar(0.6); });
+}
+paintWall(0xe3dfd8);
+const roomWalls = { left: null, right: null, back: null };
+const roomSkirts = { left: null, right: null, back: null };
+function setWallColor(hex, el) { clearActive(el); paintWall(hex); }
+
+// ---- пол ----
+function makePlanks(tones) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+  const g = c.getContext('2d');
+  for (let i = 0; i < 8; i++) {
+    g.fillStyle = tones[i % tones.length]; g.fillRect(0, i * 64, 512, 64);
+    g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, i * 64, 512, 2); g.fillRect((i * 157) % 512, i * 64, 2, 64);
+    g.fillStyle = 'rgba(0,0,0,0.04)';
+    for (let k = 0; k < 6; k++) g.fillRect(0, i * 64 + 8 + k * 9, 512, 2);
+  }
+  return c;
+}
+function makeTiles(base, grout) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = base; g.fillRect(0, 0, 512, 512);
+  g.fillStyle = grout;
+  for (let i = 0; i <= 2; i++) { g.fillRect(i * 256 - 2, 0, 4, 512); g.fillRect(0, i * 256 - 2, 512, 4); }
+  return c;
+}
+function makeConcrete() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = '#9d9d9d'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 6000; i++) {
+    const v = 130 + Math.floor(Math.random() * 50);
+    g.fillStyle = `rgba(${v},${v},${v},0.35)`;
+    g.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
+  }
+  return c;
+}
+const FLOORS = {
+  oakLight: () => makePlanks(['#d2b48c', '#c9aa80', '#d8bc94', '#c4a47a']),
+  oakMid: () => makePlanks(['#b89a76', '#c2a582', '#ad8f6b', '#bda07c']),
+  oakDark: () => makePlanks(['#6b4a30', '#5e402a', '#74523a', '#664630']),
+  concrete: () => makeConcrete(),
+  tileWhite: () => makeTiles('#f2f2f2', '#c8c8c8'),
+  tileGray: () => makeTiles('#80838a', '#5d5f64')
+};
+function canvasToFloorTexture(canvas) {
+  const t = new THREE.CanvasTexture(canvas);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+const floorMat = new THREE.MeshLambertMaterial({ map: canvasToFloorTexture(FLOORS.oakMid()), side: THREE.DoubleSide });
+floorMat.color.setScalar(0.4);
+floorMat.emissive.setScalar(0.6);
+floorMat.emissiveMap = floorMat.map;
+function applyFloorTexture(tex) {
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(wallLength / 1000, roomDepth / 1000);
+  floorMat.map = tex; floorMat.emissiveMap = tex; floorMat.needsUpdate = true;
+}
+function setFloor(key, el) { clearActive(el); applyFloorTexture(canvasToFloorTexture(FLOORS[key]())); }
+function loadFloorTexture(input) {
+  if (!input.files || !input.files[0]) return;
+  new THREE.TextureLoader().load(URL.createObjectURL(input.files[0]), (tex) => applyFloorTexture(tex));
+}
+
+// ---- комната ----
+let wallLength = 3000, roomDepth = 2500, roomHeight = 2600;
+const roomGroup = new THREE.Group();
+scene.add(roomGroup);
+function addRoomBox(w, h, d, mat, x, y, z) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z); m.receiveShadow = true;
+  roomGroup.add(m);
+  return m;
+}
+function buildRoom() {
+  while (roomGroup.children.length > 0) roomGroup.remove(roomGroup.children[0]);
+  floorMat.map.repeat.set(wallLength / 1000, roomDepth / 1000);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(wallLength, roomDepth), floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(wallLength / 2, 0, roomDepth / 2);
+  floor.receiveShadow = true;
+  roomGroup.add(floor);
+  roomWalls.back = addRoomBox(wallLength + 40, roomHeight, 20, wallMats.back, wallLength / 2, roomHeight / 2, -10);
+  roomWalls.left = addRoomBox(20, roomHeight, roomDepth, wallMats.left, -10, roomHeight / 2, roomDepth / 2);
+  roomWalls.right = addRoomBox(20, roomHeight, roomDepth, wallMats.right, wallLength + 10, roomHeight / 2, roomDepth / 2);
+  roomSkirts.back = addRoomBox(wallLength, 80, 10, skirtMat, wallLength / 2, 40, 5);
+  roomSkirts.left = addRoomBox(10, 80, roomDepth, skirtMat, 5, 40, roomDepth / 2);
+  roomSkirts.right = addRoomBox(10, 80, roomDepth, skirtMat, wallLength - 5, 40, roomDepth / 2);
+  dirLight.position.set(wallLength / 2 + 1000, 3800, 3200);
+  dirLight.target.position.set(wallLength / 2, 0, 300);
+  controls.target.set(wallLength / 2, 450, 250);
+}
+buildRoom();
+
+function updateWallFade() {
+  const p = camera.position;
+  const out = { left: p.x < -20, right: p.x > wallLength + 20, back: p.z < -20 };
+  ['left', 'right', 'back'].forEach(k => {
+    const mat = wallMats[k];
+    mat.opacity += ((out[k] ? 0.08 : 1) - mat.opacity) * 0.15;
+    mat.transparent = mat.opacity < 0.99;
+    mat.depthWrite = !mat.transparent;
+    if (roomSkirts[k]) roomSkirts[k].visible = !out[k];
+  });
+}
+
+// ---- состояние ----
+const modules = [];
+let selectedModule = null;
+let presentMode = false;
+
+// ---- размещение по стенам, стыковка ----
+const GAP = 60, SNAP = 70, FP_W = 50, TOWER_GAP = 10;
+function layerOf(u) { return (u.type === 'wall1' || u.type === 'wall2' || u.type === 'wallLift' || u.type === 'mezz') ? 'up' : 'floor'; }
+function modGap(u) { return (u.type === 'tower' || layerOf(u) === 'up') ? TOWER_GAP : GAP; }
+function footW(u) { return u.W + ((u.fp && u.fp !== 'none') ? FP_W : 0); }
+function fpOffset(u) {
+  if (!u.fp || u.fp === 'none') return 0;
+  const lowSide = (u.wall === 'left') ? 'right' : 'left';
+  return (u.fp === lowSide) ? FP_W : 0;
+}
+function sideStart(wall, layer) {
+  let start = 0;
+  modules.forEach(o => {
+    const u = o.userData;
+    if (u.wall !== 'back' || layerOf(u) !== layer) return;
+    const depth = modGap(u) + u.D + u.T;
+    const touches = (wall === 'left') ? (u.s < depth) : (u.s + footW(u) > wallLength - depth);
+    if (touches) start = Math.max(start, depth);
+  });
+  return start;
+}
+function wallRange(m, wall) {
+  const F = footW(m.userData);
+  if (wall === 'back') return [0, Math.max(0, wallLength - F)];
+  const lo = sideStart(wall, layerOf(m.userData));
+  return [lo, Math.max(lo, roomDepth - F)];
+}
+function placeModule(m) {
+  const u = m.userData, a = u.s + fpOffset(u), g = modGap(u), y = u.mountY || 0;
+  if (u.wall === 'left') { m.rotation.y = Math.PI / 2; m.position.set(g, y, a + u.W); }
+  else if (u.wall === 'right') { m.rotation.y = -Math.PI / 2; m.position.set(wallLength - g, y, a); }
+  else { m.rotation.y = 0; m.position.set(a, y, g); }
+}
+function snapAlong(m, wall, s) {
+  const F = footW(m.userData);
+  const [lo, hi] = wallRange(m, wall);
+  const cands = [lo, hi];
+  modules.forEach(o => {
+    if (o === m || o.userData.wall !== wall) return;
+    cands.push(o.userData.s + footW(o.userData));
+    cands.push(o.userData.s - F);
+  });
+  let best = null, bd = SNAP;
+  cands.forEach(c => { const d = Math.abs(c - s); if (d < bd) { bd = d; best = c; } });
+  s = (best !== null) ? best : Math.round(s / 10) * 10;
+  return Math.max(lo, Math.min(hi, s));
+}
+function firstFreeAlong(m, wall) {
+  const [lo, hi] = wallRange(m, wall);
+  let end = lo;
+  modules.forEach(o => {
+    if (o === m || o.userData.wall !== wall || layerOf(o.userData) !== layerOf(m.userData)) return;
+    end = Math.max(end, o.userData.s + footW(o.userData));
+  });
+  return (end <= hi) ? end : lo;
+}
+function clampSides() {
+  modules.forEach(m => {
+    if (m.userData.wall === 'back') return;
+    const [lo, hi] = wallRange(m, m.userData.wall);
+    m.userData.s = Math.max(lo, Math.min(hi, m.userData.s));
+    placeModule(m);
+  });
+}
+
+// ---- примитивы ----
+function makeBox(w, h, d, mat, x, y, z, parent) {
+  const geo = new THREE.BoxGeometry(w, h, d);
+  const uv = geo.attributes.uv;
+  const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) {
+    const i = f * 4 + v;
+    uv.setXY(i, uv.getX(i) * dims[f][0] / 1000, uv.getY(i) * dims[f][1] / 1000);
+  }
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  mesh.position.set(x + w / 2, y + h / 2, z + d / 2);
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeMat);
+  edges.raycast = () => {};
+  mesh.add(edges);
+  parent.add(mesh);
+  return mesh;
+}
+function cyl(r, h, mat) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 20), mat);
+  m.castShadow = true;
+  return m;
+}
+
+// ---- GLB ----
+const glbCache = {};
+function loadGLB(url, onDone) {
+  if (glbCache[url] !== undefined || !THREE.GLTFLoader) return;
+  glbCache[url] = null;
+  new THREE.GLTFLoader().load(encodeURI(url), (g) => { glbCache[url] = g.scene; if (onDone) onDone(); }, undefined, () => { glbCache[url] = false; });
+}
+function cloneGLB(url, targetLen, mat) {
+  const src = glbCache[url];
+  if (!src) return null;
+  const obj = src.clone(true);
+  if (mat) obj.traverse(o => { if (o.isMesh) o.material = mat; });
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
+  obj.position.sub(center);
+  const wrap = new THREE.Group();
+  wrap.add(obj);
+  wrap.scale.setScalar(targetLen / Math.max(size.x, size.y, size.z));
+  return wrap;
+}
+
+// ---- ручки ----
+const HANDLE_TYPES = [
+  { id: 'bar', name: 'Скоба-рейлинг' }, { id: 'knob', name: 'Кнопка' },
+  { id: 'edge', name: 'Профиль-планка' }, { id: 'wide', name: 'Скоба широкая' }
+];
+if (typeof HANDLE_GLBS !== 'undefined') HANDLE_GLBS.forEach((h, i) => HANDLE_TYPES.push({ id: 'glb:' + i, name: h.name, glb: h }));
+let currentHandle = 'bar';
+
+function makeHandle(parent, orient, cx, cy, len) {
+  const g = new THREE.Group();
+  g.position.set(cx, cy, 16);
+  const type = HANDLE_TYPES.find(t => t.id === currentHandle) || HANDLE_TYPES[0];
+  let id = type.id;
+  if (type.glb) {
+    const w = cloneGLB('models/handles/' + type.glb.file, type.glb.length || len, handleMat);
+    if (w) { w.position.z = 20; if (orient === 'v') w.rotation.z = Math.PI / 2; g.add(w); parent.add(g); return; }
+    id = 'bar';
+  }
+  if (id === 'bar' || id === 'wide') {
+    const wide = (id === 'wide');
+    const L = wide ? len * 1.4 : len, r = wide ? 9 : 6, pr = wide ? 6 : 4, off = wide ? 40 : 32;
+    const bar = cyl(r, L, handleMat); bar.position.z = off; g.add(bar);
+    [1, -1].forEach(s => {
+      const p = cyl(pr, off, handleMat);
+      p.rotation.x = Math.PI / 2; p.position.set(0, s * (L / 2 - 12), off / 2);
+      g.add(p);
+    });
+  } else if (id === 'knob') {
+    const post = cyl(5, 20, handleMat); post.rotation.x = Math.PI / 2; post.position.z = 10; g.add(post);
+    const head = cyl(16, 12, handleMat); head.rotation.x = Math.PI / 2; head.position.z = 26; g.add(head);
+    parent.add(g);
+    return;
+  } else if (id === 'edge') {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(14, len, 10), handleMat);
+    m.position.z = 5; m.castShadow = true; g.add(m);
+  }
+  if (orient === 'h') g.rotation.z = Math.PI / 2;
+  parent.add(g);
+}
+
+// ---- фурнитура ----
+const HARDWARE = {
+  hinge: [
+    { id: 'generic', brand: 'Универсальные', name: 'Накладная 110° (условная)', file: null },
+    { id: 'blum_clip', brand: 'Blum', name: 'CLIP top BLUMOTION', file: 'blum_clip_top.glb' },
+    { id: 'hettich_sensys', brand: 'Hettich', name: 'Sensys', file: 'hettich_sensys.glb' },
+    { id: 'hafele_metalla', brand: 'Häfele', name: 'Metalla', file: 'hafele_metalla.glb' }
+  ],
+  drawer: [
+    { id: 'generic', brand: 'Универсальные', name: 'Ящик ЛДСП на шариковых направляющих', style: 'wood' },
+    { id: 'blum_tandembox', brand: 'Blum', name: 'TANDEMBOX', style: 'metal', sideH: 90, thk: 14, color: 0xe6e6e6 },
+    { id: 'blum_legrabox', brand: 'Blum', name: 'LEGRABOX', style: 'metal', sideH: 80, thk: 13, color: 0x7d8186 },
+    { id: 'blum_merivobox', brand: 'Blum', name: 'MERIVOBOX', style: 'metal', sideH: 90, thk: 13, color: 0xd9d9d9 },
+    { id: 'hettich_innotech', brand: 'Hettich', name: 'InnoTech Atira', style: 'metal', sideH: 90, thk: 13, color: 0xe0e0e0 },
+    { id: 'hettich_arcitech', brand: 'Hettich', name: 'ArciTech', style: 'metal', sideH: 80, thk: 13, color: 0xcfd2d6 }
+  ]
+};
+let currentHinge = 'generic', currentDrawer = 'generic';
+
+function fillSelect(el, list) {
+  const brands = {};
+  list.forEach(it => { (brands[it.brand] = brands[it.brand] || []).push(it); });
+  Object.keys(brands).forEach(b => {
+    const og = document.createElement('optgroup');
+    og.label = b;
+    brands[b].forEach(it => { const o = document.createElement('option'); o.value = it.id; o.textContent = it.name; og.appendChild(o); });
+    el.appendChild(og);
+  });
+}
+fillSelect(document.getElementById('hinge-select'), HARDWARE.hinge);
+fillSelect(document.getElementById('drawer-select'), HARDWARE.drawer);
+
+function rebuildAll() {
+  modules.forEach(m => { const u = m.userData; buildModuleGeometry(m, u.type, u.W, u.H, u.D, u.T, u.Legs_H); });
+}
+function setHinge(id) {
+  currentHinge = id;
+  const h = HARDWARE.hinge.find(x => x.id === id);
+  if (h && h.file) loadGLB('models/hardware/' + h.file, rebuildAll);
+  rebuildAll();
+}
+function setDrawerSys(id) { currentDrawer = id; rebuildAll(); }
+
+function makeHinge(pivot, side, y) {
+  const h = HARDWARE.hinge.find(x => x.id === currentHinge);
+  if (h && h.file) {
+    const w = cloneGLB('models/hardware/' + h.file, 100, null);
+    if (w) { w.position.set(side * 30, y, -12); pivot.add(w); return; }
+  }
+  const cup = cyl(17.5, 12, hingeMat);
+  cup.rotation.x = Math.PI / 2; cup.position.set(side * 22, y, -2);
+  pivot.add(cup);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(36, 30, 3), hingeMat);
+  arm.castShadow = true; arm.position.set(side * 15, y, -9.5);
+  pivot.add(arm);
+}
+function addHinges(pivot, side, doorH) { [100, doorH - 100].forEach(y => makeHinge(pivot, side, y)); }
+
+// ---- подписи и ширины фасадов ----
+function facadeWidths(u) {
+  const W = u.W;
+  if (u.type === 'tower') return (u.upper === 'double') ? [(W - 6) / 2, (W - 6) / 2] : [W - 4];
+  if (u.type === 'door2' || u.type === 'wall2' || u.type === 'mezz') { const l = (W - 6) / 2; return [l, l]; }
+  if (u.type === 'corner') {
+    const dW = Math.min(600, Math.max(350, W - 650));
+    return u.side === 'left' ? [W - dW - 6, dW] : [dW, W - dW - 6];
+  }
+  return [W - 4];
+}
+function makeLabel(text) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(255,255,255,0.92)'; g.fillRect(0, 0, 512, 128);
+  g.strokeStyle = '#d35400'; g.lineWidth = 6; g.strokeRect(3, 3, 506, 122);
+  g.fillStyle = '#222'; g.font = 'bold 54px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, 256, 64);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+  sp.scale.set(360, 90, 1);
+  sp.raycast = () => {};
+  return sp;
+}
+
+// ---- пенал: размеры, полки, подъёмные механизмы ----
+function towerFacadeH(u) { return u.H - (3 * u.T + 360 + 600 + 390) - 3.5 - (u.lift ? u.liftH + 3 : 0); }
+
+function towerClamp(u) {
+  if (u.lift && u.H < 2000) u.H = 2000;
+  const maxLift = Math.min(600, Math.floor((u.H - 1404.5 - 300) / 10) * 10);
+  u.liftH = Math.max(250, Math.min(maxLift, u.liftH || 400));
+}
+
+function towerShelfLayout(u) {
+  const T = u.T, Legs = u.Legs_H;
+  const yU = Legs + 4 * T + 360 + 600 + 390;
+  const yTop = Legs + u.H;
+  const upTop = u.lift ? (yTop - 2 - u.liftH - 1.5 - T / 2) : (yTop - T);
+  const Hi = upTop - yU;
+  const res = { ys: [], gap: Hi, minGap: Hi, maxGap: Hi, n: 0, Hi, outOfRange: false };
+  if (!u.shelves || Hi <= 0) return res;
+  let best = null, near = null;
+  for (let n = 0; n <= 12; n++) {
+    const g = (Hi - n * T) / (n + 1);
+    if (g <= 0) break;
+    const d = Math.abs(g - u.shelfGap);
+    if (g >= 280 && g <= 400 && (!best || d < best.d)) best = { n, g, d };
+    if (!near || d < near.d) near = { n, g, d };
+  }
+  const pick = best || near;
+  if (!pick) return res;
+  res.n = pick.n; res.gap = pick.g; res.outOfRange = !best;
+  let ys = [];
+  for (let i = 1; i <= pick.n; i++) ys.push(yU + i * pick.g + (i - 1) * T);
+  if (u.shelfStep === 32) ys = ys.map(y => yU + Math.round((y - yU) / 32) * 32);
+  res.ys = ys;
+  if (ys.length) {
+    const gaps = [ys[0] - yU];
+    for (let i = 1; i < ys.length; i++) gaps.push(ys[i] - ys[i - 1] - T);
+    gaps.push(upTop - (ys[ys.length - 1] + T));
+    res.minGap = Math.min(...gaps); res.maxGap = Math.max(...gaps);
+    if (res.minGap < 280 || res.maxGap > 400) res.outOfRange = true;
+  }
+  return res;
+}
+
+const LIFT_OPTIONS = [
+  { id: 'none', brand: 'Без выбора', name: 'Условный механизм', store: '', hMin: 250, hMax: 600, wMin: 0, wMax: 99, price: 0, style: 'strut', color: 0x9a9fa5,
+    photo: '', url: '', desc: 'Условный механизм без привязки к магазину. Выберите модель в списке, чтобы увидеть данные.' },
+  { id: 'hf_fs111d', brand: 'Юмаком', name: 'Free Space 1.11, модель D (372.27.452)', store: 'Юмаком', hMin: 225, hMax: 650, wMin: 2.2, wMax: 9.3, price: 3396, style: 'arm', color: 0x6f7378,
+    photo: 'free_space_d.jpg',
+    url: 'https://yumacom.ru/catalog/sistemy-otkryvaniya-fasadov/podemnye-mekhanizmy/podemnyy-mekhanizm-free-space-1-11-models-vys-ves-225-650mm-1-3-7-1kg-antratsit-lev-pr-2krep-10/',
+    desc: 'Поворотный подъёмный механизм Häfele Free Space 1.11, цвет антрацит, комплект: левая и правая части и 2 крепления. Высота фасада 225–650 мм, вес 2,2–9,3 кг. Монтажная глубина 63 мм, угол подъёма 107 или 90 градусов, есть 3D-регулировка.' },
+  { id: 'hf_ff315d', brand: 'Юмаком', name: 'Free Flap 3.15, модель D (372.91.241)', store: 'Юмаком', hMin: 350, hMax: 650, wMin: 2.6, wMax: 11, price: 3025, style: 'strut', color: 0x8b9096,
+    photo: 'free_flap_315d.jpg',
+    url: 'https://yumacom.ru/catalog/sistemy-otkryvaniya-fasadov/podemnye-mekhanizmy/',
+    desc: 'Подъёмный механизм Häfele Free Flap 3.15, модель D. Высота фасада 350–650 мм, вес 2,6–11 кг. В карточке указан правый вариант; уточните у магазина, нужна ли пара.' },
+  { id: 'sc_fs2000', brand: 'Юмаком', name: 'Soft Close FS2000-G', store: 'Юмаком', hMin: 300, hMax: 650, wMin: 2.8, wMax: 7, price: 0, style: 'arm', color: 0x9aa0a6,
+    photo: 'soft_close_fs2000.jpg',
+    url: 'https://yumacom.ru/catalog/sistemy-otkryvaniya-fasadov/podemnye-mekhanizmy/podemnik-soft-close-fasad-h-300-650mm-nagruzka-2-8-7-kg-seryy/',
+    desc: 'Подъёмный механизм Samsung Soft Close, серый, для фасада высотой 300–650 мм и весом 2,8–7 кг. В комплекте: 2 силовых механизма, 2 фиксатора-предохранителя рычага, 2 заглушки и 2 фасадных крепления.' },
+  { id: 'sc_fs3000', brand: 'Юмаком', name: 'Soft Close FS3000-G', store: 'Юмаком', hMin: 350, hMax: 650, wMin: 4.5, wMax: 10, price: 0, style: 'arm', color: 0x9aa0a6,
+    photo: 'soft_close_fs3000.jpg',
+    url: 'https://yumacom.ru/catalog/sistemy-otkryvaniya-fasadov/podemnye-mekhanizmy/podemnik-soft-close-fasad-h-350-650mm-nagruzka-4-5-10-kg-seryy/',
+    desc: 'Подъёмный механизм Samsung Soft Close, серый, для фасада высотой 350–650 мм и весом 4,5–10 кг. Комплект как у FS2000-G.' },
+  { id: 'sc_fs4000', brand: 'Юмаком', name: 'Soft Close FS4000-G', store: 'Юмаком', hMin: 400, hMax: 650, wMin: 8, wMax: 12, price: 0, style: 'arm', color: 0x9aa0a6,
+    photo: 'soft_close_fs4000.jpg',
+    url: 'https://yumacom.ru/catalog/sistemy-otkryvaniya-fasadov/podemnye-mekhanizmy/podemnik-soft-close-fasad-h-400-650mm-nagruzka-8-12-kg-seryy/',
+    desc: 'Подъёмный механизм Samsung Soft Close, серый, для фасада высотой 400–650 мм и весом 8–12 кг.' },
+  { id: 'bora_fl_std', brand: 'Бора Фурнитура', name: 'FLAP LIGHT стандартный (FL317SNK)', store: 'Бора Фурнитура', hMin: 300, hMax: 550, wMin: 2, wMax: 3, price: 496, style: 'strut', color: 0xc4c8cc,
+    photo: 'flap_light_std.jpg',
+    url: 'https://bora-furnitura.ru/catalog/furnitura_mebelnaya/podemnye_mekhanizmy_i_gazlifty/podemnye_mekhanizmy/24387/',
+    desc: 'Подъёмный механизм FLAP LIGHT, никель, стандартный: фасад высотой 300–550 мм и весом 2–3 кг, фрикционное открывание. Комплект: механизм и крепёж. Замена: FL327SNK.' },
+  { id: 'bora_fl_mid', brand: 'Бора Фурнитура', name: 'FLAP LIGHT средний (FL317MNK)', store: 'Бора Фурнитура', hMin: 300, hMax: 550, wMin: 3.5, wMax: 4.5, price: 0, style: 'strut', color: 0xc4c8cc,
+    photo: 'flap_light_mid.jpg',
+    url: 'https://www.bora-furnitura.ru/catalog/furnitura_mebelnaya/podemnye_mekhanizmy_i_gazlifty/podemnye_mekhanizmy/26353/',
+    desc: 'Подъёмный механизм FLAP LIGHT, никель, средний: фасад высотой 300–550 мм и весом 3,5–4,5 кг, фрикционное открывание. Замена: FL327MNK.' }
+];
+fillSelect(document.getElementById('lift-mech'), LIFT_OPTIONS);
+
+function liftFacadeWeight(u) { return (u.W - 4) * u.liftH * u.T * 1e-9 * 700 + 0.3; }
+
+const rigMats = {};
+function rigMat(color) {
+  if (!rigMats[color]) rigMats[color] = new THREE.MeshStandardMaterial({ color, roughness: 0.4, metalness: 0.85 });
+  return rigMats[color];
+}
+const _rA = new THREE.Vector3(), _rU = new THREE.Vector3(), _rUp = new THREE.Vector3(0, 1, 0), _rQ = new THREE.Quaternion();
+
+function updateLiftRig(m) {
+  const rig = m.liftRig;
+  if (!rig) return;
+  const th = rig.pivot.rotation.x, c = Math.cos(th), s = Math.sin(th);
+  const py = rig.pivot.position.y, pz = rig.pivot.position.z;
+  rig.parts.forEach(p => {
+    _rA.set(p.xs, py - p.a * c, pz - p.a * s);
+    _rU.subVectors(_rA, p.F);
+    const L = _rU.length();
+    _rU.normalize();
+    _rQ.setFromUnitVectors(_rUp, _rU);
+    const tl = Math.min(p.tubeLen, L * 0.7);
+    p.tube.scale.y = tl;
+    p.tube.quaternion.copy(_rQ);
+    p.tube.position.copy(p.F).addScaledVector(_rU, tl / 2);
+    const rl = Math.max(1, L - tl);
+    p.rod.scale.y = rl;
+    p.rod.quaternion.copy(_rQ);
+    p.rod.position.copy(p.F).addScaledVector(_rU, tl + rl / 2);
+    p.rings.forEach(r => {
+      r.quaternion.copy(_rQ);
+      r.position.copy(p.F).addScaledVector(_rU, Math.min(r.userData.ringAt, tl - 4));
+    });
+    p.endA.position.copy(_rA);
+  });
+}
+
+function buildLiftRig(group, pivot, W, T, D, yTop, mechId) {
+  const opt = LIFT_OPTIONS.find(o => o.id === mechId) || LIFT_OPTIONS[0];
+  const arm = (opt.style === 'arm');
+  const mat = rigMat(opt.color || 0x9a9fa5), rodMat = rigMat(0xd5d8dc), ringMat = rigMat(0x2b2d30);
+  const hy = yTop - 2;
+  const a = arm ? 130 : 90, Fy = hy - (arm ? 60 : 30), Fz = D - (arm ? 130 : 140);
+  const tubeLen = arm ? 90 : 110, tubeR = arm ? 7 : 9, rodR = tubeR / 2;
+  const unitCyl = new THREE.CylinderGeometry(1, 1, 1, 14);
+  const rig = { pivot, parts: [] };
+  [T + 12, W - T - 12].forEach((xs, i) => {
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(6, 80, 70), mat);
+    plate.position.set(i === 0 ? T + 3 : W - T - 3, Fy, Fz);
+    const tube = new THREE.Mesh(unitCyl, mat); tube.scale.set(tubeR, tubeLen, tubeR);
+    const rod = new THREE.Mesh(unitCyl, rodMat); rod.scale.set(rodR, 50, rodR);
+    const endA = new THREE.Mesh(new THREE.SphereGeometry(6, 12, 8), rodMat);
+    const rings = [];
+    if (arm) {
+      const lever = new THREE.Mesh(new THREE.BoxGeometry(14, a + 40, 4), mat);
+      lever.position.set(xs - 2, 10 - (a + 40) / 2, -3);
+      lever.userData.isLiftPart = true; lever.castShadow = true;
+      pivot.add(lever);
+      for (let k = 0; k < 4; k++) {
+        const ring = new THREE.Mesh(unitCyl, ringMat);
+        ring.scale.set(tubeR + 2, 3, tubeR + 2);
+        ring.userData.ringAt = 12 + k * 20;
+        ring.raycast = () => {};
+        rings.push(ring);
+      }
+    }
+    [plate, tube, rod, endA].forEach(m => { m.userData.isLiftPart = true; m.castShadow = true; group.add(m); });
+    rings.forEach(r => group.add(r));
+    rig.parts.push({ xs, a, tubeLen, F: new THREE.Vector3(xs, Fy, Fz), tube, rod, endA, rings });
+  });
+  group.liftRig = rig;
+  updateLiftRig(group);
+}
+
+function addDrawerUnit(group, W, D, T, baseY, frontH, frontW, ds) {
+  const dGroup = new THREE.Group();
+  dGroup.position.set(0, baseY, D);
+  const front = makeBox(frontW, frontH, T, doorMat, (W - frontW) / 2, 0, 0, dGroup);
+  makeHandle(dGroup, 'h', W / 2, frontH / 2, Math.min(200, W - 100));
+  const boxD = D - 50, boxH = Math.max(80, frontH - 50), boxW = W - 2 * T - 40;
+  const startX = T + 20, startY = 12, startZ = -boxD;
+  if (ds.style === 'metal') {
+    const thk = ds.thk, sh = Math.min(ds.sideH, frontH - 30), dm = drawerMat(ds.color);
+    makeBox(boxW, T, boxD, bodyMat, startX, startY, startZ, dGroup);
+    makeBox(thk, sh, boxD, dm, startX, startY + T, startZ, dGroup);
+    makeBox(thk, sh, boxD, dm, startX + boxW - thk, startY + T, startZ, dGroup);
+    makeBox(boxW - 2 * thk, sh - 10, T, bodyMat, startX + thk, startY + T, startZ, dGroup);
+  } else {
+    makeBox(boxW, T, boxD, bodyMat, startX, startY, startZ, dGroup);
+    makeBox(T, boxH, boxD, bodyMat, startX, startY + T, startZ, dGroup);
+    makeBox(T, boxH, boxD, bodyMat, startX + boxW - T, startY + T, startZ, dGroup);
+    makeBox(boxW - 2 * T, boxH, T, bodyMat, startX + T, startY + T, startZ, dGroup);
+  }
+  makeBox(12, 10, boxD * 0.9, railMat, T + 6, startY + 2, startZ, dGroup);
+  makeBox(12, 10, boxD * 0.9, railMat, startX + boxW + 2, startY + 2, startZ, dGroup);
+  group.add(dGroup);
+  dGroup.userData = { isOpen: false, targetZ: 0, type: 'drawer', openZ: 380, baseZ: D };
+  front.userData = { parentPivot: dGroup };
+  group.userData.interactiveObjects.push(front);
+}
+
+// ---- построение модуля ----
+function addDoorLeaf(group, pivotX, pivotY, leafX, leafW, leafH, T, D, hingeSide, handleX, handleY, openAngle) {
+  const pv = new THREE.Group();
+  pv.position.set(pivotX, pivotY, D);
+  const door = makeBox(leafW, leafH, T, doorMat, leafX, 0, 0, pv);
+  makeHandle(pv, 'v', handleX, handleY, 140);
+  addHinges(pv, hingeSide, leafH);
+  group.add(pv);
+  pv.userData = { isOpen: false, targetAngle: 0, openAngle, type: 'door' };
+  door.userData = { parentPivot: pv };
+  group.userData.interactiveObjects.push(door);
+  return pv;
+}
+
+function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 100) {
+  while (group.children.length > 0) group.remove(group.children[0]);
+  group.liftRig = null; group.liftPivot = null;
+  const old = group.userData || {};
+  const isUp = (layerOf({ type }) === 'up');
+  const side = old.side || 'left', wall = old.wall || 'back', s = old.s || 0;
+  const fp = (type === 'corner' || isUp) ? 'none' : (old.fp || 'none');
+  const upper = old.upper || 'single', upperHandle = old.upperHandle || 'right', lift = !!old.lift, liftH = old.liftH || 400;
+  const mountY = old.mountY || 0;
+  const liftMech = old.liftMech || 'none', liftOpen = old.liftOpen || 'handle';
+  const shelves = (old.shelves !== undefined) ? old.shelves : true;
+  const shelfGap = old.shelfGap || 340, shelfStep = old.shelfStep || 10;
+  group.userData = { type, W, H, D, T, Legs_H, side, wall, s, fp, upper, upperHandle, lift, liftH, liftMech, liftOpen, shelves, shelfGap, shelfStep, mountY, interactiveObjects: [] };
+
+  const fw = facadeWidths(group.userData);
+  const label = makeLabel(type === 'tower'
+    ? 'Верх ' + Math.round(towerFacadeH(group.userData)) + ' мм'
+    : 'Фасад ' + fw.map(v => Math.round(v * 10) / 10).join(' + ') + ' мм');
+  label.position.set(W / 2, Legs_H + H + 80, D);
+  label.visible = !presentMode;
+  group.add(label);
+
+  if (!isUp) {
+    const legGeo = new THREE.CylinderGeometry(20, 20, Legs_H, 16);
+    [[50, 50], [W - 50, 50], [50, D - 70], [W - 50, D - 70]].forEach(([x, z]) => {
+      const leg = new THREE.Mesh(legGeo, legMat);
+      leg.castShadow = true; leg.position.set(x, Legs_H / 2, z);
+      group.add(leg);
+    });
+    makeBox(W, Legs_H, T, doorMat, 0, 0, D - 50, group);
+  }
+  makeBox(W - 4, H - 4, 3, hdfMat, 2, Legs_H + 2, 0, group);
+  if (fp !== 'none') {
+    const fx = (fp === 'left') ? -FP_W : W;
+    makeBox(FP_W, H - 4, T, doorMat, fx, Legs_H + 2, D, group);
+    makeBox(FP_W, Legs_H, T, doorMat, fx, 0, D - 50, group);
+  }
+  makeBox(W, T, D, bodyMat, 0, Legs_H, 0, group);
+  makeBox(T, H - T, D, bodyMat, 0, Legs_H + T, 0, group);
+  makeBox(T, H - T, D, bodyMat, W - T, Legs_H + T, 0, group);
+  const topY = Legs_H + H - T;
+  if (type === 'tower' || isUp) {
+    makeBox(W - 2 * T, T, D, bodyMat, T, topY, 0, group);
+  } else {
+    makeBox(W - 2 * T, T, 80, bodyMat, T, topY, 0, group);
+    makeBox(W - 2 * T, T, 80, bodyMat, T, topY, D - 80, group);
+  }
+
+  const midShelfY = Legs_H + T + (H - 2 * T) / 2;
+  const hy = isUp ? 110 : H - 110;
+
+  if (type === 'tower') {
+    const dZ = 360, ovenH = 600, mwH = 390;
+    const yD = Legs_H + T, sh1 = yD + dZ, yO = sh1 + T, sh2 = yO + ovenH, yM = sh2 + T, sh3 = yM + mwH;
+    const yTop = Legs_H + H;
+    const fH = (yTop - 2 - (lift ? liftH + 3 : 0)) - (sh3 + 1.5);
+    const ds = HARDWARE.drawer.find(x => x.id === currentDrawer) || HARDWARE.drawer[0];
+
+    [sh1, sh2, sh3].forEach(y => makeBox(W - 2 * T, T, D, bodyMat, T, y, 0, group));
+    addDrawerUnit(group, W, D, T, yD + 1.5, 357, 567, ds);
+
+    makeBox(W - 2 * T - 2, ovenH - 20, D - 60, applBodyMat, T + 1, yO + 10, 20, group);
+    makeBox(595, 595, 30, applGlassMat, 2.5, yO + 2.5, D - 15, group);
+    makeBox(595, 75, 4, applSteelMat, 2.5, yO + 2.5 + 520, D + 15, group);
+    makeBox(470, 300, 3, applDarkMat, W / 2 - 235, yO + 120, D + 15, group);
+    const ob = cyl(6, 420, applSteelMat);
+    ob.rotation.z = Math.PI / 2; ob.position.set(W / 2, yO + 2.5 + 470, D + 45);
+    group.add(ob);
+    [-1, 1].forEach(sx => {
+      const p = cyl(4, 28, applSteelMat);
+      p.rotation.x = Math.PI / 2; p.position.set(W / 2 + sx * 190, yO + 2.5 + 470, D + 32);
+      group.add(p);
+    });
+
+    makeBox(W - 2 * T - 2, mwH - 20, D - 160, applBodyMat, T + 1, yM + 10, 20, group);
+    makeBox(595, mwH - 5, 30, applGlassMat, 2.5, yM + 2.5, D - 15, group);
+    makeBox(400, 270, 3, applDarkMat, 20, yM + 60, D + 15, group);
+    makeBox(130, 270, 4, applSteelMat, 2.5 + 595 - 150, yM + 60, D + 15, group);
+
+    towerShelfLayout(group.userData).ys.forEach(y => makeBox(W - 2 * T - 2, T, D - 20, bodyMat, T + 1, y, 0, group));
+
+    if (lift) {
+      makeBox(W - 2 * T, T, D, bodyMat, T, yTop - 2 - liftH - 1.5 - T / 2, 0, group);
+      const pF = new THREE.Group();
+      pF.position.set(2, yTop - 2, D);
+      const dF = makeBox(W - 4, liftH, T, doorMat, 0, -liftH, 0, pF);
+      if (liftOpen === 'handle') {
+        makeHandle(pF, 'h', (W - 4) / 2, -liftH + 50, Math.min(200, W - 100));
+      } else {
+        const plunger = new THREE.Mesh(new THREE.CylinderGeometry(7, 7, 16, 16), rigMat(0xd5d8dc));
+        plunger.rotation.x = Math.PI / 2;
+        plunger.position.set(W / 2, yTop - T - 10, D - 8);
+        plunger.userData.isLiftPart = true;
+        group.add(plunger);
+      }
+      group.add(pF);
+      pF.userData = { isOpen: false, targetAngle: 0, openAngle: -1.75, type: 'flap' };
+      dF.userData = { parentPivot: pF };
+      group.userData.interactiveObjects.push(dF);
+      group.liftPivot = pF;
+      buildLiftRig(group, pF, W, T, D, yTop, liftMech);
+    }
+
+    const yF = sh3 + 1.5;
+    if (upper === 'double') {
+      const leafW = (W - 6) / 2;
+      addDoorLeaf(group, 2, yF, 0, leafW, fH, T, D, 1, leafW - 18, 100, -Math.PI / 2);
+      addDoorLeaf(group, W - 2, yF, -leafW, leafW, fH, T, D, -1, -leafW + 18, 100, Math.PI / 2);
+    } else if (upperHandle === 'left') {
+      addDoorLeaf(group, W - 2, yF, -(W - 4), W - 4, fH, T, D, -1, -(W - 4) + 34, 100, Math.PI / 2);
+    } else {
+      addDoorLeaf(group, 2, yF, 0, W - 4, fH, T, D, 1, W - 38, 100, -Math.PI / 2);
+    }
+
+  } else if (type === 'door1' || type === 'wall1') {
+    makeBox(W - 2 * T - 2, T, D - 20, bodyMat, T + 1, midShelfY, 0, group);
+    addDoorLeaf(group, 2, Legs_H + 2, 0, W - 4, H - 4, T, D, 1, W - 38, hy, -Math.PI / 2);
+
+  } else if (type === 'door2' || type === 'wall2' || type === 'mezz') {
+    if (type !== 'mezz') makeBox(W - 2 * T - 2, T, D - 20, bodyMat, T + 1, midShelfY, 0, group);
+    const leafW = (W - 6) / 2;
+    addDoorLeaf(group, 2, Legs_H + 2, 0, leafW, H - 4, T, D, 1, leafW - 18, hy, -Math.PI / 2);
+    addDoorLeaf(group, W - 2, Legs_H + 2, -leafW, leafW, H - 4, T, D, -1, -leafW + 18, hy, Math.PI / 2);
+
+  } else if (type === 'wallLift') {
+    makeBox(W - 2 * T - 2, T, D - 20, bodyMat, T + 1, midShelfY, 0, group);
+    const fH = H - 4;
+    const pF = new THREE.Group();
+    pF.position.set(2, Legs_H + H - 2, D);
+    const dF = makeBox(W - 4, fH, T, doorMat, 0, -fH, 0, pF);
+    makeHandle(pF, 'h', (W - 4) / 2, -fH + 50, Math.min(200, W - 100));
+    group.add(pF);
+    pF.userData = { isOpen: false, targetAngle: 0, openAngle: -1.75, type: 'flap' };
+    dF.userData = { parentPivot: pF };
+    group.userData.interactiveObjects.push(dF);
+    group.liftPivot = pF;
+    buildLiftRig(group, pF, W, T, D, Legs_H + H, liftMech);
+
+  } else if (type === 'corner') {
+    makeBox(W - 2 * T - 2, T, D - 20, bodyMat, T + 1, midShelfY, 0, group);
+    const doorW = Math.min(600, Math.max(350, W - 650)), blindW = W - doorW - 6;
+    if (side === 'left') {
+      makeBox(blindW, H - 4, T, doorMat, 2, Legs_H + 2, D, group);
+      addDoorLeaf(group, W - 2, Legs_H + 2, -doorW, doorW, H - 4, T, D, -1, -doorW + 18, H - 110, Math.PI / 2);
+    } else {
+      makeBox(blindW, H - 4, T, doorMat, doorW + 4, Legs_H + 2, D, group);
+      addDoorLeaf(group, 2, Legs_H + 2, 0, doorW, H - 4, T, D, 1, doorW - 18, H - 110, -Math.PI / 2);
+    }
+
+  } else if (type === 'drawers2' || type === 'drawers3') {
+    const n = (type === 'drawers2') ? 2 : 3, gap = 3;
+    const frontH = (H - (n + 1) * gap) / n;
+    const ds = HARDWARE.drawer.find(x => x.id === currentDrawer) || HARDWARE.drawer[0];
+    for (let i = 0; i < n; i++) addDrawerUnit(group, W, D, T, Legs_H + gap + i * (frontH + gap), frontH, W - 4, ds);
+  }
+}

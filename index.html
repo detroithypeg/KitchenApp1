@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Конструктор кухонь</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#d35400">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--blur:22px;--accent:#e8610a;--accent2:#ff9142;--ink:#1d1d1f;--ink2:#5b5e66;
+--glass:linear-gradient(135deg,rgba(255,255,255,.62),rgba(255,255,255,.24));
+--glass-border:1px solid rgba(255,255,255,.7);
+--glass-shadow:0 12px 40px rgba(31,38,60,.18),inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.3)}
+*{-webkit-tap-highlight-color:transparent}
+body{margin:0;padding:0;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,sans-serif;
+background:radial-gradient(1200px 700px at 15% 10%,#fbe7d3 0%,transparent 60%),radial-gradient(1000px 700px at 90% 90%,#cfe0ef 0%,transparent 60%),linear-gradient(180deg,#eceae6,#cfc9bf);
+color:var(--ink);user-select:none;-webkit-user-select:none}
+#canvas-container{width:100vw;height:100dvh;display:block}
+
+.sidebar-left,.sidebar-right,#lift-card{background:var(--glass);backdrop-filter:blur(var(--blur)) saturate(180%);-webkit-backdrop-filter:blur(var(--blur)) saturate(180%);border:var(--glass-border);box-shadow:var(--glass-shadow)}
+.sidebar-left,.sidebar-right{position:absolute;top:16px;border-radius:28px;display:flex;flex-direction:column;box-sizing:border-box;z-index:10;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.sidebar-left{left:16px;bottom:16px;width:340px;padding:18px}
+.sidebar-right{right:16px;width:300px;padding:14px 16px;max-height:calc(100dvh - 32px)}
+.sidebar-left::-webkit-scrollbar,.sidebar-right::-webkit-scrollbar{width:0}
+.right-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.right-head h2{margin:0}
+h2{font-size:17px;margin:0 0 12px;color:var(--ink);font-weight:700;letter-spacing:.2px}
+h3{font-size:11px;margin:16px 0 8px;color:var(--ink2);text-transform:uppercase;letter-spacing:.8px;font-weight:700}
+
+.btn-small,.btn-glass,.mat-tab,.catalog-btn,#present-btn,#show-left,#show-right{background:linear-gradient(180deg,rgba(255,255,255,.75),rgba(255,255,255,.35));border:1px solid rgba(255,255,255,.8);box-shadow:0 4px 14px rgba(31,38,60,.1),inset 0 1px 0 rgba(255,255,255,.95);color:var(--ink);cursor:pointer;transition:transform .15s,box-shadow .2s,background .2s}
+.btn-small:active,.btn-glass:active,.mat-tab:active,.catalog-btn:active{transform:scale(.97)}
+.btn-small{border-radius:999px;padding:11px 16px;font-size:13px;font-weight:600;min-height:44px}
+.btn-row{display:flex;gap:8px;margin-top:10px}.btn-row .btn-glass{margin-top:0}.btn-glass.sm{flex:1;width:auto;padding:10px 8px;font-size:13px;min-height:42px;border-radius:14px}.btn-glass.on{background:linear-gradient(180deg,var(--accent2),var(--accent));color:#fff}
+.btn-glass{width:100%;border-radius:18px;padding:14px;font-size:14px;font-weight:600;min-height:48px;margin-top:10px}
+#show-right,#show-left{position:absolute;top:16px;z-index:11;display:none;border-radius:999px;padding:14px 20px;font-size:14px;font-weight:700;min-height:48px;backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur))}
+#show-right{right:16px}#show-left{left:16px}
+#present-btn{position:absolute;top:16px;left:50%;transform:translateX(-50%);z-index:11;border-radius:999px;padding:14px 24px;font-size:14px;font-weight:700;min-height:48px;backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur))}
+#exit-present{position:absolute;top:16px;right:16px;z-index:12;display:none;background:rgba(30,30,34,.45);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:12px 18px;font-size:13px;font-weight:600;cursor:pointer;min-height:44px}
+
+details.acc{border-top:1px solid rgba(255,255,255,.55);padding:2px 0}
+details.acc>summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--ink2);text-transform:uppercase;letter-spacing:.8px;padding:15px 0;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:20px}
+details.acc>summary::-webkit-details-marker{display:none}
+details.acc>summary::after{content:'▾';color:var(--accent);font-size:14px}
+details.acc[open]>summary::after{content:'▴'}
+details.acc .acc-body{padding-bottom:10px}
+details.sub{margin-top:10px;border-radius:16px;background:rgba(255,255,255,.35);border:1px solid rgba(255,255,255,.6);padding:0 12px}
+details.sub>summary{cursor:pointer;font-size:13px;font-weight:600;padding:13px 0;color:var(--ink);list-style:none;min-height:20px}
+details.sub>summary::-webkit-details-marker{display:none}
+details.sub[open]{padding-bottom:12px}
+
+.control-group{margin-bottom:12px}
+label{display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px;color:var(--ink2);font-weight:600}
+input[type=range]{width:100%;-webkit-appearance:none;appearance:none;background:rgba(255,255,255,.55);box-shadow:inset 0 1px 3px rgba(31,38,60,.2);height:10px;border-radius:999px;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;border-radius:50%;background:linear-gradient(180deg,#fff,#f1e6dc);border:2px solid var(--accent);box-shadow:0 3px 10px rgba(31,38,60,.3);cursor:pointer}
+input[type=number],select{width:100%;padding:12px 14px;border:1px solid rgba(255,255,255,.8);border-radius:14px;box-sizing:border-box;font-size:15px;background:rgba(255,255,255,.6);color:var(--ink);min-height:44px;outline:none}
+.check-row{display:flex;align-items:center;gap:12px;font-size:14px;font-weight:600;color:var(--ink);margin-top:12px;min-height:44px;cursor:pointer}
+.check-row input{width:26px;height:26px;accent-color:var(--accent);flex-shrink:0}
+
+.catalog-grid{display:grid;grid-template-columns:1fr;gap:8px;margin-bottom:10px}
+.catalog-btn{padding:12px 14px;border-radius:18px;font-size:13px;text-align:left;display:flex;align-items:center;gap:12px;min-height:52px}
+.catalog-btn svg{width:30px;height:36px;fill:none;stroke:var(--accent);stroke-width:2;flex-shrink:0}
+.catalog-btn .btn-text{display:flex;flex-direction:column;flex-grow:1}
+.catalog-btn .btn-title{font-weight:700}
+.catalog-btn .btn-sub{font-size:11px;color:var(--ink2)}
+
+.selected-box{background:rgba(255,255,255,.3);border:1px solid rgba(255,255,255,.75);box-shadow:inset 0 1px 0 rgba(255,255,255,.9);padding:14px;border-radius:22px;margin-top:10px}
+.selected-box .sel-title{font-size:13px;font-weight:700;color:var(--accent);margin-bottom:10px}
+.btn-delete{width:100%;background:linear-gradient(180deg,rgba(255,92,80,.9),rgba(220,50,40,.9));color:#fff;border:1px solid rgba(255,255,255,.5);box-shadow:0 6px 16px rgba(220,50,40,.3),inset 0 1px 0 rgba(255,255,255,.5);padding:14px;border-radius:18px;font-size:14px;font-weight:700;cursor:pointer;margin-top:10px;min-height:48px}
+.btn-export{margin-top:auto;background:linear-gradient(180deg,var(--accent2),var(--accent));color:#fff;font-weight:700;border:1px solid rgba(255,255,255,.55);box-shadow:0 8px 22px rgba(232,97,10,.4),inset 0 1px 0 rgba(255,255,255,.55);padding:15px;border-radius:20px;font-size:14px;cursor:pointer;min-height:50px}
+
+.mat-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
+.mat-tabs.three{grid-template-columns:1fr 1fr 1fr}
+.mat-tab{padding:12px 6px;border-radius:14px;font-size:13px;font-weight:600;text-align:center;min-height:46px;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
+.mat-tab.active{background:linear-gradient(180deg,var(--accent2),var(--accent));color:#fff;border-color:rgba(255,255,255,.6);box-shadow:0 6px 16px rgba(232,97,10,.35),inset 0 1px 0 rgba(255,255,255,.5)}
+.color-palette{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.color-circle{width:100%;aspect-ratio:1;border-radius:50%;cursor:pointer;border:3px solid rgba(255,255,255,.85);box-sizing:border-box;box-shadow:0 3px 10px rgba(31,38,60,.2);transition:transform .2s,border-color .2s}
+.color-circle:active{transform:scale(.94)}
+.color-circle.active{border-color:var(--accent);transform:scale(1.06)}
+
+.hint-bar{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);background:var(--glass);backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur));padding:11px 20px;border-radius:999px;font-size:13px;color:var(--ink2);pointer-events:none;border:var(--glass-border);box-shadow:var(--glass-shadow);white-space:nowrap}
+#loader{position:fixed;inset:0;z-index:100;background:linear-gradient(180deg,#f5f3ef 0%,#d9d3c9 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .4s}
+#loader.hide{opacity:0;pointer-events:none}
+#loader-text{font-size:15px;color:var(--ink2)}
+.spinner{width:48px;height:48px;border:5px solid rgba(0,0,0,.12);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite}
+.spinner.small{width:16px;height:16px;border-width:3px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loader-bar{width:240px;height:6px;background:rgba(0,0,0,.1);border-radius:3px;overflow:hidden}
+#loader-fill{height:100%;width:0%;background:var(--accent);transition:width .2s}
+#load-badge{position:absolute;bottom:20px;right:20px;z-index:20;display:none;align-items:center;gap:10px;background:var(--glass);backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur));border:var(--glass-border);border-radius:999px;padding:11px 18px;font-size:13px;color:var(--ink);box-shadow:var(--glass-shadow)}
+#lift-card{display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,90vw);max-height:80dvh;overflow:auto;border-radius:28px;z-index:50;padding:18px;box-sizing:border-box}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+.sidebar-left,.sidebar-right,#lift-card,.hint-bar,#load-badge{background:rgba(250,248,244,.96)}}
+@media (max-width:1200px){.sidebar-left{width:260px;padding:14px}.sidebar-right{width:250px;padding:12px}.hint-bar{display:none}}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/RGBELoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="textures/decors.js"></script>
+<script src="textures/mdf_decors.js"></script>
+<script src="textures/mdf_agt.js"></script>
+<script src="textures/countertops/decors.js"></script>
+<script src="models/handles/handles.js"></script>
+</head>
+<body>
+<div id="canvas-container"></div>
+
+<div id="loader"><div class="spinner"></div><div id="loader-text">Загрузка сцены…</div><div class="loader-bar"><div id="loader-fill"></div></div></div>
+<div id="load-badge"><div class="spinner small"></div><span id="load-badge-text">Загрузка текстур…</span></div>
+
+<div class="sidebar-left">
+  <div class="right-head"><h2>Конструктор кухонь</h2><button class="btn-small" onclick="toggleLeft(false)">Скрыть ✕</button></div>
+
+  <div id="selected-panel" class="selected-box" style="display:none;margin-top:0;margin-bottom:14px;">
+    <div class="sel-title" id="sel-title">Настройка модуля</div>
+
+    <div class="control-group"><label>Ширина модуля: <span id="val-mod-w">800</span> мм</label><input type="range" id="input-mod-w" min="300" max="1200" step="10" value="800"></div>
+    <div id="facade-info" style="font-size:12px;color:var(--ink2);margin-bottom:10px;"></div>
+
+    <div class="control-group" id="wall-box" style="display:none;">
+      <label>Высота шкафа: <span id="val-wall-h">720</span> мм</label>
+      <input type="range" id="input-wall-h" min="300" max="1000" step="10" value="720">
+      <label style="margin-top:12px;">Низ шкафа от пола: <span id="val-wall-y">1400</span> мм</label>
+      <input type="range" id="input-wall-y" min="1000" max="2400" step="10" value="1400">
+    </div>
+
+    <div id="corner-side" class="control-group" style="display:none;"><label>Угол модуля</label>
+      <div class="mat-tabs">
+        <div class="mat-tab" id="side-left" onclick="setCornerSide('left')">Левый</div>
+        <div class="mat-tab" id="side-right" onclick="setCornerSide('right')">Правый</div>
+      </div>
+    </div>
+
+    <div class="control-group" id="tower-box" style="display:none;">
+      <label>Общая высота (с цоколем): <span id="val-mod-h">2200</span> мм</label>
+      <input type="range" id="input-mod-h" min="2000" max="3000" step="10" value="2200">
+
+      <label style="margin-top:12px;">Верхний фасад</label>
+      <div class="mat-tabs">
+        <div class="mat-tab" id="up-single" onclick="setTowerUpper('single')">Одинарный</div>
+        <div class="mat-tab" id="up-double" onclick="setTowerUpper('double')">Распашной</div>
+      </div>
+
+      <label style="margin-top:6px;">Полки в верхней секции</label>
+      <div class="mat-tabs">
+        <div class="mat-tab" id="shelf-off" onclick="setShelves(false)">Без полок</div>
+        <div class="mat-tab" id="shelf-on" onclick="setShelves(true)">С полками</div>
+      </div>
+      <div id="shelf-box" style="display:none;">
+        <label>Расстояние между полками: <span id="val-shelf-gap">340</span> мм</label>
+        <input type="range" id="input-shelf-gap" min="280" max="400" step="10" value="340">
+        <label style="margin-top:10px;">Шаг регулировки</label>
+        <div class="mat-tabs three">
+          <div class="mat-tab" id="step-1" onclick="setShelfStep(1)">1 мм</div>
+          <div class="mat-tab" id="step-10" onclick="setShelfStep(10)">10 мм</div>
+          <div class="mat-tab" id="step-32" onclick="setShelfStep(32)">Система 32</div>
+        </div>
+        <div id="shelf-info" style="font-size:12px;color:var(--ink2);margin-bottom:8px;"></div>
+      </div>
+
+      <label class="check-row"><input type="checkbox" id="lift-check" onchange="setLift(this.checked)"><span>Подъёмный фасад сверху</span></label>
+      <div id="lift-box" style="display:none;">
+        <details class="sub"><summary>Параметры подъёмного фасада ▾</summary>
+          <label style="margin-top:6px;">Высота: <span id="val-lift-h">400</span> мм</label>
+          <input type="range" id="input-lift-h" min="250" max="600" step="10" value="400">
+          <label style="margin-top:12px;">Подъёмный механизм</label>
+          <select id="lift-mech" onchange="setLiftMech(this.value)"></select>
+          <div id="lift-mech-info" style="font-size:12px;color:var(--ink2);margin-top:6px;"></div>
+          <label style="margin-top:12px;">Открывание</label>
+          <div class="mat-tabs">
+            <div class="mat-tab" id="lo-handle" onclick="setLiftOpen('handle')">Ручка</div>
+            <div class="mat-tab" id="lo-push" onclick="setLiftOpen('push')">Push to open</div>
+          </div>
+          <button class="btn-small" style="width:100%;" onclick="showLiftInfo(selectedModule)">О механизме: фото и описание</button>
+        </details>
+      </div>
+    </div>
+
+    <div id="opt-row" class="btn-row"><button class="btn-glass sm" id="fp-btn" onclick="cycleFalsePanel()">Вставка 50 мм</button><button class="btn-glass sm" id="hand-btn" onclick="toggleHandleSide()">Ручка →</button></div>
+    <button class="btn-delete" onclick="deleteSelectedModule()">Удалить модуль</button>
+  </div>
+
+  <h3 style="margin-top:4px;">Добавить модуль</h3>
+  <div class="mat-tabs three" id="cat-tabs">
+    <div class="mat-tab active" id="cat-low" onclick="showCat('low')">Низ</div>
+    <div class="mat-tab" id="cat-up" onclick="showCat('up')">Верх</div>
+    <div class="mat-tab" id="cat-tall" onclick="showCat('tall')">Пеналы</div>
+  </div>
+
+  <div id="catg-low">
+    <details class="acc" name="low-sub" open><summary>Распашные</summary><div class="acc-body">
+      <div class="catalog-grid">
+        <button class="catalog-btn" onclick="addModule('door1', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><circle cx="24" cy="20" r="2" fill="#e8610a"/></svg><div class="btn-text"><span class="btn-title">Тумба 1 дверь</span><span class="btn-sub">300–600 мм</span></div></button>
+        <button class="catalog-btn" onclick="addModule('door2', 800)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="16" y1="2" x2="16" y2="38" stroke-dasharray="1 2"/><circle cx="12" cy="20" r="1.5" fill="#e8610a"/><circle cx="20" cy="20" r="1.5" fill="#e8610a"/></svg><div class="btn-text"><span class="btn-title">Тумба 2 двери</span><span class="btn-sub">600–1000 мм</span></div></button>
+        <button class="catalog-btn" onclick="addModule('corner', 1000, 'left')"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><rect x="18" y="2" width="12" height="36"/><circle cx="20" cy="20" r="1.5" fill="#e8610a"/></svg><div class="btn-text"><span class="btn-title">Угловая тумба</span><span class="btn-sub">1000–1230 мм, глубина 580</span></div></button>
+      </div>
+    </div></details>
+
+    <details class="acc" name="low-sub"><summary>Ящики</summary><div class="acc-body">
+      <div class="catalog-grid">
+        <button class="catalog-btn" onclick="addModule('drawers2', 800)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="20" x2="30" y2="20"/><line x1="10" y1="11" x2="22" y2="11" stroke-width="2"/><line x1="10" y1="29" x2="22" y2="29" stroke-width="2"/></svg><div class="btn-text"><span class="btn-title">Тумба 2 ящика</span><span class="btn-sub">300–1200 мм</span></div></button>
+        <button class="catalog-btn" onclick="addModule('drawers3', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="14" x2="30" y2="14"/><line x1="2" y1="26" x2="30" y2="26"/><line x1="11" y1="8" x2="21" y2="8" stroke-width="1.5"/><line x1="11" y1="20" x2="21" y2="20" stroke-width="1.5"/><line x1="11" y1="32" x2="21" y2="32" stroke-width="1.5"/></svg><div class="btn-text"><span class="btn-title">Тумба 3 ящика</span><span class="btn-sub">300–1200 мм</span></div></button>
+      </div>
+    </div></details>
+  </div>
+
+  <div id="catg-up" style="display:none;">
+    <details class="acc" name="up-sub" open><summary>Распашные</summary><div class="acc-body">
+      <div class="catalog-grid">
+        <button class="catalog-btn" onclick="addModule('wall1', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="8" width="28" height="24" rx="2"/><circle cx="24" cy="27" r="2" fill="#e8610a"/></svg><div class="btn-text"><span class="btn-title">Навесной 1 дверь</span><span class="btn-sub">300–600 мм, глубина 336</span></div></button>
+        <button class="catalog-btn" onclick="addModule('wall2', 800)"><svg viewBox="0 0 32 40"><rect x="2" y="8" width="28" height="24" rx="2"/><line x1="16" y1="8" x2="16" y2="32" stroke-dasharray="1 2"/><circle cx="12" cy="27" r="1.5" fill="#e8610a"/><circle cx="20" cy="27" r="1.5" fill="#e8610a"/></svg><div class="btn-text"><span class="btn-title">Навесной 2 двери</span><span class="btn-sub">600–1000 мм, глубина 336</span></div></button>
+      </div>
+    </div></details>
+
+    <details class="acc" name="up-sub"><summary>С подъёмниками</summary><div class="acc-body">
+      <div class="catalog-grid">
+        <button class="catalog-btn" onclick="addModule('wallLift', 800)"><svg viewBox="0 0 32 40"><rect x="2" y="8" width="28" height="24" rx="2"/><path d="M4 8 L28 2" stroke-width="2"/><line x1="10" y1="28" x2="22" y2="28" stroke-width="2"/></svg><div class="btn-text"><span class="btn-title">Навесной с подъёмником</span><span class="btn-sub">300–1200 мм, глубина 336</span></div></button>
+      </div>
+    </div></details>
+
+    <details class="acc" name="up-sub"><summary>Антресоли</summary><div class="acc-body">
+      <div class="catalog-grid">
+        <button class="catalog-btn" onclick="addModule('mezz', 800)"><svg viewBox="0 0 32 40"><rect x="2" y="12" width="28" height="14" rx="2"/><line x1="16" y1="12" x2="16" y2="26" stroke-dasharray="1 2"/><line x1="2" y1="5" x2="30" y2="5"/></svg><div class="btn-text"><span class="btn-title">Антресоль 2 двери</span><span class="btn-sub">600–1200 мм, глубина 576</span></div></button>
+      </div>
+    </div></details>
+  </div>
+
+  <div id="catg-tall" style="display:none;">
+    <h3 style="margin-top:4px;">Пеналы</h3>
+    <div class="catalog-grid">
+      <button class="catalog-btn" onclick="addModule('tower', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="14" x2="30" y2="14"/><rect x="6" y="16" width="20" height="5"/><rect x="6" y="23" width="20" height="8"/><line x1="2" y1="32" x2="30" y2="32"/></svg><div class="btn-text"><span class="btn-title">Пенал: духовка + СВЧ</span><span class="btn-sub">600 мм, глубина 576, высота 2000–3000</span></div></button>
+    </div>
+  </div>
+
+  <details class="acc" style="margin-top:6px;"><summary>Помещение</summary><div class="acc-body">
+    <div class="control-group"><label>Ширина стены, мм</label><input type="number" id="room-w" value="3000" min="1500" max="8000" step="50"></div>
+    <div class="control-group"><label>Длина (глубина) комнаты, мм</label><input type="number" id="room-d" value="2500" min="1000" max="8000" step="50"></div>
+    <div class="control-group"><label>Высота потолка, мм</label><input type="number" id="room-h" value="2600" min="2000" max="4000" step="50"></div>
+  </div></details>
+
+  <button class="btn-export" style="margin-top:14px;" onclick="exportFullKitchenToBazis()">Экспорт всей кухни в Базис (.js)</button>
+</div>
+
+<button id="show-left" onclick="toggleLeft(true)">☰ Модули</button>
+<button id="show-right" onclick="toggleRight(true)">☰ Отделка</button>
+<button id="present-btn" onclick="setPresent(true)">👁 Показ клиенту</button>
+<button id="exit-present" onclick="setPresent(false)">✕ Выйти из показа</button>
+
+<div class="sidebar-right" id="right-panel">
+  <div class="right-head"><h2>Отделка</h2><button class="btn-small" onclick="toggleRight(false)">Скрыть ✕</button></div>
+
+  <details class="acc" open><summary>Материал и цвет фасадов</summary><div class="acc-body">
+    <div class="mat-tabs">
+      <div class="mat-tab active" onclick="setMaterialType(this,'МДФ Пленка')">МДФ Плёнка</div>
+      <div class="mat-tab" onclick="setMaterialType(this,'МДФ Эмаль')">МДФ Эмаль</div>
+      <div class="mat-tab" onclick="setMaterialType(this,'Дерево')">Дерево</div>
+    </div>
+    <div class="color-palette" id="front-palette">
+      <div class="color-circle active" style="background:#c49a62;" title="Дуб Натуральный" onclick="setFrontColor(0xc49a62,this)"></div>
+      <div class="color-circle" style="background:#ffffff;" title="Белый Матовый" onclick="setFrontColor(0xfcfcfc,this)"></div>
+      <div class="color-circle" style="background:#2f3640;" title="Графит Soft" onclick="setFrontColor(0x2f3640,this)"></div>
+      <div class="color-circle" style="background:#dcdde1;" title="Кашемир" onclick="setFrontColor(0xdcdde1,this)"></div>
+      <div class="color-circle" style="background:#4b382a;" title="Тёмный Орех" onclick="setFrontColor(0x4b382a,this)"></div>
+      <div class="color-circle" style="background:#192a56;" title="Синий Глубокий" onclick="setFrontColor(0x192a56,this)"></div>
+      <div class="color-circle" style="background:#57606f;" title="Антрацит Серый" onclick="setFrontColor(0x57606f,this)"></div>
+      <div class="color-circle" style="background:#556b2f;" title="Оливковый" onclick="setFrontColor(0x556b2f,this)"></div>
+    </div>
+    <div id="front-name" style="font-size:12px;color:var(--ink2);margin:-6px 0 6px;"></div>
+  </div></details>
+
+  <details class="acc"><summary>Задняя стенка (ЛХДФ)</summary><div class="acc-body">
+    <div class="color-palette" id="hdf-grid"></div>
+    <div id="hdf-name" style="font-size:12px;color:var(--ink2);margin:-6px 0 10px;"></div>
+  </div></details>
+
+  <details class="acc"><summary>Корпус</summary><div class="acc-body">
+    <div class="color-palette" id="ldsp-grid"></div>
+    <div id="decor-name" style="font-size:12px;color:var(--ink2);margin:-6px 0 10px;"></div>
+  </div></details>
+
+  <details class="acc"><summary>Ручки</summary><div class="acc-body">
+    <h3 style="margin-top:0;">Модель</h3><div class="mat-tabs" id="handle-models"></div>
+    <h3>Цвет</h3>
+    <div class="color-palette">
+      <div class="color-circle active" style="background:#111;" title="Чёрный Матовый" onclick="setHandleColor(0x111111,0.3,0.6,this)"></div>
+      <div class="color-circle" style="background:#f5f6fa;" title="Белый Матовый" onclick="setHandleColor(0xf5f6fa,0.3,0.1,this)"></div>
+      <div class="color-circle" style="background:linear-gradient(135deg,#eee,#aaa,#fff);" title="Хром Глянец" onclick="setHandleColor(0xffffff,0.05,1.0,this)"></div>
+      <div class="color-circle" style="background:#a4b0be;" title="Сатин" onclick="setHandleColor(0xd0d4d9,0.35,1.0,this)"></div>
+      <div class="color-circle" style="background:#eccc68;" title="Золото" onclick="setHandleColor(0xffd24a,0.1,1.0,this)"></div>
+      <div class="color-circle" style="background:#d4af37;" title="Золото Браш" onclick="setHandleColor(0xd4af37,0.4,1.0,this)"></div>
+      <div class="color-circle" style="background:#834c24;" title="Бронза" onclick="setHandleColor(0xa0642a,0.3,1.0,this)"></div>
+    </div>
+  </div></details>
+
+  <details class="acc"><summary>Фурнитура</summary><div class="acc-body">
+    <div class="control-group"><label>Петли</label><select id="hinge-select" onchange="setHinge(this.value)"></select></div>
+    <div class="control-group"><label>Системы ящиков</label><select id="drawer-select" onchange="setDrawerSys(this.value)"></select></div>
+    <div style="font-size:11px;color:var(--ink2);line-height:1.4;">Геометрия фурнитуры условная. Точная модель петли показывается, если файл GLB лежит в models/hardware/.</div>
+  </div></details>
+
+  <details class="acc"><summary>Интерьер</summary><div class="acc-body">
+    <h3 style="margin-top:0;">Пол</h3>
+    <div class="color-palette">
+      <div class="color-circle" style="background:#d2b48c;" title="Дуб светлый" onclick="setFloor('oakLight',this)"></div>
+      <div class="color-circle active" style="background:#b89a76;" title="Дуб средний" onclick="setFloor('oakMid',this)"></div>
+      <div class="color-circle" style="background:#6b4a30;" title="Дуб тёмный" onclick="setFloor('oakDark',this)"></div>
+      <div class="color-circle" style="background:#9a9a9a;" title="Серый бетон" onclick="setFloor('concrete',this)"></div>
+      <div class="color-circle" style="background:#f0f0f0;" title="Плитка белая" onclick="setFloor('tileWhite',this)"></div>
+      <div class="color-circle" style="background:#7d8084;" title="Плитка серая" onclick="setFloor('tileGray',this)"></div>
+    </div>
+    <label style="display:block;margin-bottom:12px;"><span style="display:block;margin-bottom:4px;">Своя текстура пола (фото):</span><input type="file" accept="image/*" onchange="loadFloorTexture(this)" style="font-size:11px;width:100%;"></label>
+    <h3>Стены</h3>
+    <div class="color-palette">
+      <div class="color-circle" style="background:#fff;" title="Белый" onclick="setWallColor(0xffffff,this)"></div>
+      <div class="color-circle active" style="background:#e3dfd8;" title="Тёплый светлый" onclick="setWallColor(0xe3dfd8,this)"></div>
+      <div class="color-circle" style="background:#d6d6d6;" title="Светло-серый" onclick="setWallColor(0xd6d6d6,this)"></div>
+      <div class="color-circle" style="background:#cdd8c8;" title="Шалфей" onclick="setWallColor(0xcdd8c8,this)"></div>
+      <div class="color-circle" style="background:#b9c6d2;" title="Серо-голубой" onclick="setWallColor(0xb9c6d2,this)"></div>
+      <div class="color-circle" style="background:#d9c3a5;" title="Песочный" onclick="setWallColor(0xd9c3a5,this)"></div>
+      <div class="color-circle" style="background:#8d8f94;" title="Графит" onclick="setWallColor(0x8d8f94,this)"></div>
+      <div class="color-circle" style="background:#c8a99a;" title="Терракота светлая" onclick="setWallColor(0xc8a99a,this)"></div>
+    </div>
+  </div></details>
+</div>
+
+<div class="hint-bar">Нажмите на шкаф, чтобы выбрать, и тяните его вдоль стен. Двери и ящики открываются в режиме показа.</div>
+
+<div id="lift-card">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+    <h2 id="lift-card-title" style="margin:0;font-size:15px;"></h2>
+    <button class="btn-small" onclick="hideLiftInfo()">✕</button>
+  </div>
+  <div id="lift-card-store" style="font-size:12px;color:var(--ink2);margin:4px 0 10px;"></div>
+  <img id="lift-card-photo" alt="" style="width:100%;max-height:220px;object-fit:contain;background:rgba(255,255,255,.5);border-radius:16px;display:none;">
+  <div id="lift-card-nophoto" style="display:none;font-size:12px;color:var(--ink2);background:rgba(255,255,255,.5);border-radius:16px;padding:18px;text-align:center;"></div>
+  <p id="lift-card-desc" style="font-size:13px;line-height:1.45;color:var(--ink);margin:12px 0 8px;"></p>
+  <div id="lift-card-fact" style="font-size:12px;color:var(--ink2);margin-bottom:10px;"></div>
+  <a id="lift-card-link" href="#" target="_blank" rel="noopener" style="font-size:13px;color:var(--accent);">Страница в магазине</a>
+</div>
+
+<div id="err-box" onclick="this.style.display='none'" style="display:none;position:fixed;left:12px;right:12px;bottom:12px;z-index:200;background:#b3261e;color:#fff;font:12px/1.4 monospace;padding:10px 14px;border-radius:14px;max-height:30vh;overflow:auto;white-space:pre-wrap;"></div>
+<script>
+window.addEventListener('error', function (e) {
+  var b = document.getElementById('err-box');
+  b.style.display = 'block';
+  b.textContent += (e.message || 'ошибка') + ' [' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ']\n';
+});
+</script>
+<script src="app1.js"></script>
+<script src="app2.js"></script>
+<script src="app3.js"></script>
+<script src="app4.js"></script>
+<script src="app5.js"></script>
+<script>
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
