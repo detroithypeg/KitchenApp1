@@ -594,7 +594,13 @@ const LIFT_OPTIONS = [
     photo: '', url: 'https://www.kesseboehmer.com/en/storage-solutions/kitchen/wall-units/freelift-family/freeflap',
     desc: 'Складной подъёмник для высоких и тяжёлых фасадов, подходит для низких потолков. Высота фасада 650–1040 мм, вес до 20 кг.' }
 ];
-fillSelect(document.getElementById('lift-mech'), LIFT_OPTIONS.filter(o => !o.kind || o.kind === 'swing'));
+LIFT_OPTIONS.forEach(o => { if (!o.motion) o.motion = (o.kind === 'fold') ? 'fold' : (o.kind === 'parallel') ? 'parallel' : (/^(blum_hs|hettich_hs|kesse_freeswing)$/.test(o.id) ? 'upover' : 'flap'); });
+function liftMotion(u) {
+  const o = LIFT_OPTIONS.find(x => x.id === u.liftMech);
+  if (o && o.id !== 'none') return o.motion || 'flap';
+  return { wallFold: 'fold', wallParallel: 'parallel' }[u.type] || 'flap';
+}
+fillSelect(document.getElementById('lift-mech'), LIFT_OPTIONS.filter(o => o.motion === 'flap'));
 
 function liftFacadeWeight(u) { return (u.W - 4) * u.liftH * u.T * 1e-9 * 700 + 0.3; }
 
@@ -856,19 +862,45 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
     addDoorLeaf(group, 2, Legs_H + 2, 0, leafW, H - 4, T, D, 1, leafW - 18, hy, -Math.PI / 2);
     addDoorLeaf(group, W - 2, Legs_H + 2, -leafW, leafW, H - 4, T, D, -1, -leafW + 18, hy, Math.PI / 2);
 
-  } else if (type === 'wallLift') {
+  } else if (type === 'wallLift' || type === 'wallFold' || type === 'wallParallel') {
+    const motion = liftMotion(group.userData);
     makeBox(W - 2 * T - 2, T, D - 20, bodyMat, T + 1, midShelfY, 0, group);
     const fH = H - 4;
-    const pF = new THREE.Group();
-    pF.position.set(2, Legs_H + H - 2, D);
-    const dF = makeBox(W - 4, fH, T, doorMat, 0, -fH, 0, pF);
-    makeHandle(pF, 'h', (W - 4) / 2, -fH + 50, Math.min(200, W - 100));
-    group.add(pF);
-    pF.userData = { isOpen: false, targetAngle: 0, openAngle: -1.75, type: 'flap' };
-    dF.userData = { parentPivot: pF };
-    group.userData.interactiveObjects.push(dF);
-    group.liftPivot = pF;
-    buildLiftRig(group, pF, W, T, D, Legs_H + H, liftMech);
+    if (motion === 'fold') {
+      const hf = (fH - 3) / 2;
+      const p1 = new THREE.Group(); p1.position.set(2, Legs_H + H - 2, D);
+      const p2 = new THREE.Group(); p2.position.set(0, -hf - 3, 0);
+      const f1 = makeBox(W - 4, hf, T, doorMat, 0, -hf, 0, p1);
+      const f2 = makeBox(W - 4, hf, T, doorMat, 0, -hf, 0, p2);
+      makeHandle(p2, 'h', (W - 4) / 2, -hf + 50, Math.min(200, W - 100));
+      p1.add(p2); group.add(p1);
+      p2.userData = { isOpen: false, targetAngle: 0, openAngle: -Math.PI, type: 'flap' };
+      p1.userData = { isOpen: false, targetAngle: 0, openAngle: -3.2, type: 'flap', linked: [p2.userData] };
+      p2.userData.master = p1.userData;
+      f1.userData = { parentPivot: p1 }; f2.userData = { parentPivot: p2 };
+      group.userData.interactiveObjects.push(f1, f2);
+    } else if (motion === 'parallel') {
+      const pf = new THREE.Group(); pf.position.set(0, Legs_H, D);
+      const ff = makeBox(W - 4, fH, T, doorMat, 2, 2, 0, pf);
+      makeHandle(pf, 'h', W / 2, 50, Math.min(200, W - 100));
+      group.add(pf);
+      pf.userData = { isOpen: false, type: 'slide', baseY: Legs_H, baseZ: D, targetY: 0, targetZ: 0, openY: fH * 0.85, openZ: 0 };
+      ff.userData = { parentPivot: pf };
+      group.userData.interactiveObjects.push(ff);
+    } else {
+      const pF = new THREE.Group();
+      pF.position.set(2, Legs_H + H - 2, D);
+      const dF = makeBox(W - 4, fH, T, doorMat, 0, -fH, 0, pF);
+      makeHandle(pF, 'h', (W - 4) / 2, -fH + 50, Math.min(200, W - 100));
+      group.add(pF);
+      pF.userData = { isOpen: false, targetAngle: 0, openAngle: (motion === 'upover') ? -4.2 : -1.75, type: 'flap' };
+      dF.userData = { parentPivot: pF };
+      group.userData.interactiveObjects.push(dF);
+      if (motion === 'flap') {
+        group.liftPivot = pF;
+        buildLiftRig(group, pF, W, T, D, Legs_H + H, liftMech);
+      }
+    }
 
   } else if (type === 'corner') {
     makeBox(W - 2 * T - 2, T, D - 20, bodyMat, T + 1, midShelfY, 0, group);
@@ -883,32 +915,6 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
       if (!flip) addDoorLeaf(group, 2, Legs_H + 2, 0, doorW, H - 4, T, D, 1, doorW - 18, H - 110, -Math.PI / 2);
       else addDoorLeaf(group, 2 + doorW, Legs_H + 2, -doorW, doorW, H - 4, T, D, -1, -doorW + 18, H - 110, Math.PI / 2);
     }
-
-  } else if (type === 'wallFold') {
-    makeBox(W - 2 * T - 2, T, D - 20, bodyMat, T + 1, midShelfY, 0, group);
-    const hf = (H - 4 - 3) / 2;
-    const p1 = new THREE.Group(); p1.position.set(2, Legs_H + H - 2, D);
-    const p2 = new THREE.Group(); p2.position.set(0, -hf - 3, 0);
-    const f1 = makeBox(W - 4, hf, T, doorMat, 0, -hf, 0, p1);
-    const f2 = makeBox(W - 4, hf, T, doorMat, 0, -hf, 0, p2);
-    makeHandle(p2, 'h', (W - 4) / 2, -hf + 50, Math.min(200, W - 100));
-    p1.add(p2); group.add(p1);
-    p2.userData = { isOpen: false, targetAngle: 0, openAngle: -2.1, type: 'flap' };
-    p1.userData = { isOpen: false, targetAngle: 0, openAngle: -1.75, type: 'flap', linked: [p2.userData] };
-    p2.userData.master = p1.userData;
-    f1.userData = { parentPivot: p1 }; f2.userData = { parentPivot: p2 };
-    group.userData.interactiveObjects.push(f1, f2);
-
-  } else if (type === 'wallParallel') {
-    makeBox(W - 2 * T - 2, T, D - 20, bodyMat, T + 1, midShelfY, 0, group);
-    const fHt = H - 4;
-    const pf = new THREE.Group(); pf.position.set(0, Legs_H, D);
-    const ff = makeBox(W - 4, fHt, T, doorMat, 2, 2, 0, pf);
-    makeHandle(pf, 'h', W / 2, 50, Math.min(200, W - 100));
-    group.add(pf);
-    pf.userData = { isOpen: false, type: 'slide', baseY: Legs_H, baseZ: D, targetY: 0, targetZ: 0, openY: fHt * 0.85, openZ: 0 };
-    ff.userData = { parentPivot: pf };
-    group.userData.interactiveObjects.push(ff);
 
   } else if (type === 'wallPull') {
     const fHt = H - 4, bd = D - 60, bw = W - 2 * T - 40;

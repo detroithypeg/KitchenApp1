@@ -111,13 +111,12 @@ function costModule(u, P) {
   if (t === 'door1' || t === 'wall1') { shelf(); door(W - 4, H - 4); }
   else if (t === 'door2' || t === 'wall2') { shelf(); const fw = (W - 6) / 2; door(fw, H - 4); door(fw, H - 4); }
   else if (t === 'mezz') { const fw = (W - 6) / 2; door(fw, H - 4); door(fw, H - 4); }
-  else if (t === 'wallFold') { const hf = (H - 7) / 2; shelf(); front(W - 4, hf); front(W - 4, hf); r.handles += 1; r.lift += liftPrice(); r.liftN += 1; }
-  else if (t === 'wallParallel') { shelf(); front(W - 4, H - 4); r.handles += 1; r.lift += liftPrice(); r.liftN += 1; }
+  else if (t === 'wallFold' || t === 'wallParallel') { const m = liftMotion(u); shelf(); if (m === 'fold') { const hf = (H - 7) / 2; front(W - 4, hf); front(W - 4, hf); } else front(W - 4, H - 4); r.handles += 1; r.lift += liftPrice(); r.liftN += 1; }
   else if (t === 'wallPull') { front(W - 4, H - 4); r.handles += 1; r.drawers += 1; r.lift += liftPrice(); r.liftN += 1; }
   else if (t === 'wallDry') { body(W - 2 * T, 80); body(W - 2 * T, 80); if (W <= 600) door(W - 4, H - 4); else { const fw = (W - 6) / 2; door(fw, H - 4); door(fw, H - 4); } }
   else if (t === 'wallGlass') { shelf(); if (W <= 600) door(W - 4, H - 4); else { const fw = (W - 6) / 2; door(fw, H - 4); door(fw, H - 4); } }
   else if (t === 'wallOpen') { shelf(); shelf(); }
-  else if (t === 'wallLift') { shelf(); front(W - 4, H - 4); r.handles += 1; r.lift += liftPrice(); r.liftN += 1; }
+  else if (t === 'wallLift') { shelf(); const m = liftMotion(u); if (m === 'fold') { const hf = (H - 7) / 2; front(W - 4, hf); front(W - 4, hf); } else front(W - 4, H - 4); r.handles += 1; r.lift += liftPrice(); r.liftN += 1; }
   else if (t === 'corner') {
     shelf();
     const doorW = Math.min(600, Math.max(350, W - 650)), blindW = W - doorW - 6;

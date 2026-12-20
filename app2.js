@@ -18,7 +18,7 @@ function addModule(type, defaultW, side) {
   const group = new THREE.Group();
   const UPCFG = { wall1: { D: 320, H: 720, Y: 1400 }, wall2: { D: 320, H: 720, Y: 1400 }, wallLift: { D: 320, H: 720, Y: 1400 }, wallFold: { D: 320, H: 720, Y: 1400 }, wallParallel: { D: 320, H: 480, Y: 1400 }, wallPull: { D: 320, H: 720, Y: 1400 }, wallDry: { D: 350, H: 720, Y: 1400 }, wallGlass: { D: 320, H: 720, Y: 1400 }, wallOpen: { D: 320, H: 720, Y: 1400 }, mezz: { D: 560, H: 400, Y: 2100 } };
   const c = UPCFG[type];
-  Object.assign(group.userData, { side: side || 'left', wall: 'back', s: nextX, fp: 'none', mountY: c ? Math.min(c.Y, roomHeight - c.H) : 0 });
+  Object.assign(group.userData, { side: side || 'left', wall: 'back', s: nextX, fp: 'none', liftMech: ({ wallFold: 'blum_hf', wallParallel: 'blum_hl' })[type] || 'none', mountY: c ? Math.min(c.Y, roomHeight - c.H) : 0 });
   if (c) {
     buildModuleGeometry(group, type, defaultW, c.H, c.D, 16, 0);
   } else {
@@ -38,11 +38,12 @@ function showCat(c) {
   });
 }
 
-const WALL_MECH_KIND = { wallLift: 'swing', wallFold: 'fold', wallParallel: 'parallel' };
+const WALL_MECH_KIND = { wallLift: 1, wallFold: 1, wallParallel: 1 };
+const MOTION_NAMES = { flap: 'откидывается вверх', upover: 'уходит вверх и назад над шкафом', parallel: 'поднимается параллельно шкафу', fold: 'складывается пополам вверх' };
 function fillWallMech(type, cur) {
-  const kind = WALL_MECH_KIND[type], sel = $('wall-mech');
+  const sel = $('wall-mech');
   sel.innerHTML = '';
-  fillSelect(sel, LIFT_OPTIONS.filter(o => o.id === 'none' || (o.kind || 'swing') === kind));
+  fillSelect(sel, LIFT_OPTIONS);
   sel.value = cur || 'none';
   if (sel.value !== (cur || 'none')) sel.value = 'none';
 }
@@ -62,7 +63,7 @@ function updateWallMechInfo(m) {
   const hIn = u.H - 2 * u.T, w = (u.W - 4) * (u.H - 4) * u.T * 1e-9 * 700 + 0.3;
   const okH = hIn >= opt.hMin && hIn <= opt.hMax;
   const okW = opt.wMax >= 99 || (w >= opt.wMin && w <= opt.wMax);
-  let t = opt.brand + ' ' + opt.name + '. Высота корпуса ' + opt.hMin + '–' + opt.hMax + ' мм' + (opt.wMax < 99 ? ', вес фасада ' + String(opt.wMin).replace('.', ',') + '–' + String(opt.wMax).replace('.', ',') + ' кг' : '') + '. ';
+  let t = opt.brand + ' ' + opt.name + ': фасад ' + MOTION_NAMES[opt.motion || 'flap'] + '. Высота корпуса ' + opt.hMin + '–' + opt.hMax + ' мм' + (opt.wMax < 99 ? ', вес фасада ' + String(opt.wMin).replace('.', ',') + '–' + String(opt.wMax).replace('.', ',') + ' кг' : '') + '. ';
   t += 'У вас: внутренняя высота ' + Math.round(hIn) + ' мм, фасад ≈ ' + w.toFixed(1).replace('.', ',') + ' кг. ';
   t += (okH && okW) ? 'Подходит.' : (!okH ? 'Высота вне диапазона.' : 'Вес вне диапазона.');
   el.textContent = t;
@@ -764,7 +765,7 @@ function buildModule(type, W, H, D, posX, side) {
 `;
 
   script += `
-function buildWall(type, W, H, D, posX, Y) {
+function buildWall(type, W, H, D, posX, Y, motion) {
   if (type !== "wallDry") {
     var bottom = AddHorizPanel(posX, 0, posX + W, D, Y);
     bottom.Name = "Дно (верхний модуль)";
@@ -784,15 +785,16 @@ function buildWall(type, W, H, D, posX, Y) {
     var sh = AddHorizPanel(posX + T + 1, 0, posX + W - T - 1, D - 20, Y + T + (H - 2 * T) / 2);
     sh.Name = "Полка вкладная";
   }
-  if (type === "wallFold") {
+  var lf = (type === "wallLift" || type === "wallFold" || type === "wallParallel");
+  if (lf && motion === "fold") {
     var hf = (H - 4 - 3) / 2;
     var fl = AddFrontPanel(posX + 2, Y + 2, posX + W - 2, Y + 2 + hf, D);
     fl.Name = "Фасад складной нижний";
     var fu = AddFrontPanel(posX + 2, Y + 2 + hf + 3, posX + W - 2, Y + H - 2, D);
     fu.Name = "Фасад складной верхний";
-  } else if (type === "wallParallel") {
+  } else if (lf) {
     var fp1 = AddFrontPanel(posX + 2, Y + 2, posX + W - 2, Y + H - 2, D);
-    fp1.Name = "Фасад подъёмный (параллельный)";
+    fp1.Name = (motion === "parallel") ? "Фасад подъёмный (параллельный)" : (motion === "upover" ? "Фасад подъёмный (вверх и назад)" : "Фасад подъёмный (откидной)");
   } else if (type === "wallPull") {
     var fi = AddFrontPanel(posX + 2, Y + 2, posX + W - 2, Y + H - 2, D);
     fi.Name = "Фасад выдвижной (iMove)";
@@ -829,7 +831,7 @@ function buildWall(type, W, H, D, posX, Y) {
   modules.forEach((m) => {
     const u = m.userData;
     if (layerOf(u) === 'up') {
-      script += `buildWall("${u.type}", ${u.W}, ${u.H}, ${u.D}, ${Math.round(u.s)}, ${u.mountY}); // стена: ${u.wall}${(u.liftMech && u.liftMech !== 'none') ? ' механизм: ' + ((LIFT_OPTIONS.find(o => o.id === u.liftMech) || {}).brand || '') + ' ' + ((LIFT_OPTIONS.find(o => o.id === u.liftMech) || {}).name || '') : ''}\n`;
+      script += `buildWall("${u.type}", ${u.W}, ${u.H}, ${u.D}, ${Math.round(u.s)}, ${u.mountY}, "${liftMotion(u)}"); // стена: ${u.wall}${(u.liftMech && u.liftMech !== 'none') ? ' механизм: ' + ((LIFT_OPTIONS.find(o => o.id === u.liftMech) || {}).brand || '') + ' ' + ((LIFT_OPTIONS.find(o => o.id === u.liftMech) || {}).name || '') : ''}\n`;
       return;
     }
     const cabX = Math.round(u.s + fpOffset(u));
