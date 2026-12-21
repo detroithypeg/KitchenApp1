@@ -1,5 +1,5 @@
 // ===== app3.js: столешницы с текстурами =====
-const CT_BASE = ['door1', 'door2', 'drawers2', 'drawers3', 'corner', 'bottle', 'sink', 'drawerDoor1', 'drawerDoor2', 'oven', 'open'];
+const CT_BASE = ['door1', 'door2', 'drawers2', 'drawers3', 'corner', 'sink', 'sink1', 'drawerDoor1', 'drawerDoor2', 'oven', 'open', 'bottle', 'hob'];
 
 const CT_TYPES = {
   post: {

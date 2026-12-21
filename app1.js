@@ -233,22 +233,27 @@ let selectedModule = null;
 let presentMode = false;
 
 // ---- размещение по стенам, стыковка ----
-const GAP = 60, SNAP = 70, FP_W = 50, TOWER_GAP = 10;
-function isCorner(t) { return t === 'corner'; }
+const GAP = 60, SNAP = 70, FP_W = 50, UP_GAP = 10, FACADE_GAP = 1, HDF_T = 3;
+const TALL_TYPES = ['tower', 'tallFridge', 'cargo', 'pantry', 'tallUtility', 'tallDrawers', 'towerOven', 'tallOpen'];
+function isTall(t) { return TALL_TYPES.indexOf(t) >= 0; }
 function layerOf(u) { return (/^wall/.test(u.type || '') || u.type === 'mezz') ? 'up' : 'floor'; }
-function modGap(u) { return (u.type === 'tower' || layerOf(u) === 'up') ? TOWER_GAP : GAP; }
-function footW(u) { return u.W + ((u.fp && u.fp !== 'none') ? FP_W : 0); }
+function modGap(u) { if (layerOf(u) === 'up') return UP_GAP + HDF_T; if (isTall(u.type)) return HDF_T; return GAP + HDF_T; }
+function frontDepth(u) { return modGap(u) + u.D + FACADE_GAP + u.T; }
+function fpw(u) { return u.fpW || FP_W; }
+function geoType(t, W) { return ({ hob2: 'drawers2', hob3: 'drawers3', hobDoor: (W <= 600 ? 'door1' : 'door2') })[t] || t; }
+function topOf(u) { return ({ sink: 'sink', sink1: 'sink', hob2: 'hob', hob3: 'hob', hobDoor: 'hob' })[u.type] || 'none'; }
+function footW(u) { return u.W + ((u.fp && u.fp !== 'none') ? fpw(u) : 0); }
 function fpOffset(u) {
   if (!u.fp || u.fp === 'none') return 0;
   const lowSide = (u.wall === 'left') ? 'right' : 'left';
-  return (u.fp === lowSide) ? FP_W : 0;
+  return (u.fp === lowSide) ? fpw(u) : 0;
 }
 function sideStart(wall, layer) {
   let start = 0;
   modules.forEach(o => {
     const u = o.userData;
     if (u.wall !== 'back' || layerOf(u) !== layer) return;
-    const depth = modGap(u) + u.D + u.T;
+    const depth = frontDepth(u);
     const touches = (wall === 'left') ? (u.s < depth) : (u.s + footW(u) > wallLength - depth);
     if (touches) start = Math.max(start, depth);
   });
@@ -346,15 +351,18 @@ function cloneGLB(url, targetLen, mat) {
 // ---- ручки ----
 const HANDLE_TYPES = [
   { id: 'bar', name: 'Скоба-рейлинг' }, { id: 'knob', name: 'Кнопка' },
-  { id: 'edge', name: 'Профиль-планка' }, { id: 'wide', name: 'Скоба широкая' }
+  { id: 'edge', name: 'Профиль-планка' }, { id: 'wide', name: 'Скоба широкая' }, { id: 'none', name: 'Без ручки' }
 ];
 if (typeof HANDLE_GLBS !== 'undefined') HANDLE_GLBS.forEach((h, i) => HANDLE_TYPES.push({ id: 'glb:' + i, name: h.name, glb: h }));
 let currentHandle = 'bar';
 
+let buildHandleId = null;
 function makeHandle(parent, orient, cx, cy, len) {
   const g = new THREE.Group();
   g.position.set(cx, cy, 16);
-  const type = HANDLE_TYPES.find(t => t.id === currentHandle) || HANDLE_TYPES[0];
+  const hid = buildHandleId || currentHandle;
+  if (hid === 'none') return;
+  const type = HANDLE_TYPES.find(t => t.id === hid) || HANDLE_TYPES[0];
   let id = type.id;
   if (type.glb) {
     const w = cloneGLB('models/handles/' + type.glb.file, type.glb.length || len, handleMat);
@@ -444,16 +452,25 @@ function addHinges(pivot, side, doorH) { [100, doorH - 100].forEach(y => makeHin
 // ---- подписи и ширины фасадов ----
 function facadeWidths(u) {
   const W = u.W;
+  const gt = geoType(u.type, W);
   if (u.type === 'tower') return (u.upper === 'double') ? [(W - 6) / 2, (W - 6) / 2] : [W - 4];
-  if (u.type === 'bottle') return [W - 4];
-  if (u.type === 'wallOpen') return [];
-  if (u.type === 'wallDry' || u.type === 'wallGlass') { if (W <= 600) return [W - 4]; const l = (W - 6) / 2; return [l, l]; }
   if (u.type === 'sink') { const l = (W - 6) / 2; return [l, l]; }
+  if (u.type === 'oven') return [W - 3];
+  if (u.type === 'bottle') return [W - 4];
+  if (u.type === 'wallOpen' || u.type === 'tallOpen') return [];
+  if (u.type === 'tallFridge' || u.type === 'tallUtility') return [W - 4, W - 4];
+  if (u.type === 'pantry') { if (W <= 600) return [W - 4, W - 4]; const l = (W - 6) / 2; return [l, l, l, l]; }
+  if (u.type === 'cargo' || u.type === 'tallDrawers') return [W - 4];
+  if (u.type === 'towerOven') return [W - 4, W - 4, W - 4];
+  if (u.type === 'wallDry' || u.type === 'wallGlass') { if (W <= 600) return [W - 4]; const l = (W - 6) / 2; return [l, l]; }
+  if (gt === 'drawers2') return [W - 4, W - 4];
+  if (gt === 'drawers3') return [W - 4, W - 4, W - 4];
+  if (gt === 'door2') { const l = (W - 6) / 2; return [l, l]; }
   if (u.type === 'drawerDoor1') return [W - 4, W - 4];
   if (u.type === 'drawerDoor2') { const l = (W - 6) / 2; return [W - 4, l, l]; }
   if (u.type === 'open') return [];
   if (u.type === 'door2' || u.type === 'wall2' || u.type === 'mezz') { const l = (W - 6) / 2; return [l, l]; }
-  if (isCorner(u.type)) {
+  if (u.type === 'corner') {
     const dW = Math.min(600, Math.max(350, W - 650));
     return u.side === 'left' ? [W - dW - 6, dW] : [dW, W - dW - 6];
   }
@@ -547,7 +564,7 @@ const LIFT_OPTIONS = [
     desc: 'Подъёмный механизм FLAP LIGHT, никель, средний: фасад высотой 300–550 мм и весом 3,5–4,5 кг, фрикционное открывание. Замена: FL327MNK.' },
   { id: 'blum_hk_top', brand: 'Blum', name: 'AVENTOS HK top', kind: 'swing', store: '', hMin: 216, hMax: 572, wMin: 0, wMax: 99, price: 0, style: 'arm', color: 9080725,
     photo: '', url: 'https://d2.blum.com/services/BEC003/aventoschart_pt_dok_bus_$sen-us_$aof_$v5.pdf',
-    desc: 'Откидной механизм вверх для узких и средних фасадов, встроенный ограничитель угла. Высота корпуса по обзорной таблице Blum (в дюймах, переведено в мм). Допустимый вес фасада зависит от выбранного силового фактора и в расчёте не проверяется.' },
+    desc: 'Откидной механизм вверх для узких и средних фасадов. Высота корпуса по обзорной таблице Blum (в дюймах, переведено в мм). Допустимый вес фасада зависит от выбранного силового фактора и в расчёте не проверяется.' },
   { id: 'blum_hk', brand: 'Blum', name: 'AVENTOS HK', kind: 'swing', store: '', hMin: 192, hMax: 572, wMin: 0, wMax: 99, price: 0, style: 'arm', color: 9080725,
     photo: '', url: 'https://d2.blum.com/services/BEC003/aventoschart_pt_dok_bus_$sen-us_$aof_$v5.pdf',
     desc: 'Откидной механизм вверх. Высота корпуса по обзорной таблице Blum (в дюймах, переведено в мм). Допустимый вес фасада зависит от выбранного силового фактора и в расчёте не проверяется.' },
@@ -556,19 +573,19 @@ const LIFT_OPTIONS = [
     desc: 'Компактный откидной механизм для малой высоты корпуса. Высота корпуса по обзорной таблице Blum (в дюймах, переведено в мм). Допустимый вес фасада зависит от выбранного силового фактора и в расчёте не проверяется.' },
   { id: 'blum_hkxs', brand: 'Blum', name: 'AVENTOS HK-XS', kind: 'swing', store: '', hMin: 200, hMax: 572, wMin: 0, wMax: 99, price: 0, style: 'arm', color: 9080725,
     photo: '', url: 'https://d2.blum.com/services/BEC003/aventoschart_pt_dok_bus_$sen-us_$aof_$v5.pdf',
-    desc: 'Самый компактный откидной механизм, глубина от 127 мм. Высота корпуса по обзорной таблице Blum (в дюймах, переведено в мм). Допустимый вес фасада зависит от выбранного силового фактора и в расчёте не проверяется.' },
+    desc: 'Самый компактный откидной механизм. Высота корпуса по обзорной таблице Blum (в дюймах, переведено в мм). Допустимый вес фасада зависит от выбранного силового фактора и в расчёте не проверяется.' },
   { id: 'blum_hs', brand: 'Blum', name: 'AVENTOS HS', kind: 'swing', store: '', hMin: 313, hMax: 762, wMin: 0, wMax: 99, price: 0, style: 'arm', color: 9080725,
     photo: '', url: 'https://d2.blum.com/services/BEC003/aventoschart_pt_dok_bus_$sen-us_$aof_$v5.pdf',
     desc: 'Подъёмный механизм (фасад поднимается вверх над шкафом). Высота корпуса по обзорной таблице Blum (в дюймах, переведено в мм). Допустимый вес фасада зависит от выбранного силового фактора и в расчёте не проверяется.' },
   { id: 'blum_hl', brand: 'Blum', name: 'AVENTOS HL', kind: 'parallel', store: '', hMin: 262, hMax: 541, wMin: 0, wMax: 99, price: 0, style: 'arm', color: 9080725,
     photo: '', url: 'https://d2.blum.com/services/BEC003/aventoschart_pt_dok_bus_$sen-us_$aof_$v5.pdf',
-    desc: 'Параллельный подъём фасада внутрь шкафа. Высота корпуса по обзорной таблице Blum (в дюймах, переведено в мм). Допустимый вес фасада зависит от выбранного силового фактора и в расчёте не проверяется.' },
+    desc: 'Параллельный подъём фасада. Высота корпуса по обзорной таблице Blum (в дюймах, переведено в мм). Допустимый вес фасада зависит от выбранного силового фактора и в расчёте не проверяется.' },
   { id: 'blum_hf', brand: 'Blum', name: 'AVENTOS HF', kind: 'fold', store: '', hMin: 441, hMax: 1029, wMin: 0, wMax: 99, price: 0, style: 'arm', color: 9080725,
     photo: '', url: 'https://d2.blum.com/services/BEC003/aventoschart_pt_dok_bus_$sen-us_$aof_$v5.pdf',
-    desc: 'Складной фасад из двух частей, подходит для высоких шкафов. Высота корпуса по обзорной таблице Blum (в дюймах, переведено в мм). Допустимый вес фасада зависит от выбранного силового фактора и в расчёте не проверяется.' },
+    desc: 'Складной фасад из двух частей. Высота корпуса по обзорной таблице Blum (в дюймах, переведено в мм). Допустимый вес фасада зависит от выбранного силового фактора и в расчёте не проверяется.' },
   { id: 'hettich_hk', brand: 'Hettich', name: 'Lift Advanced HK', kind: 'swing', store: '', hMin: 276, hMax: 720, wMin: 2.0, wMax: 17.9, price: 0, style: 'arm', color: 11120050,
     photo: '', url: 'https://web.hettich.com/fileadmin/Media_Center/11_General/01_Catalogues/TA_2016_01_en_DE_03_Flap_fittings.pdf',
-    desc: 'Откидной механизм вверх, встроенный демпфер Silent System. Данные каталога Hettich: высота корпуса 276–720 мм, вес фасада 2,0–17,9 кг.' },
+    desc: 'Откидной механизм вверх. Данные каталога Hettich: высота корпуса 276–720 мм, вес фасада 2,0–17,9 кг.' },
   { id: 'hettich_hs', brand: 'Hettich', name: 'Lift Advanced HS', kind: 'swing', store: '', hMin: 372, hMax: 688, wMin: 2.5, wMax: 15.3, price: 0, style: 'arm', color: 11120050,
     photo: '', url: 'https://web.hettich.com/fileadmin/Media_Center/11_General/01_Catalogues/TA_2016_01_en_DE_03_Flap_fittings.pdf',
     desc: 'Подъёмный механизм (фасад поднимается над шкафом). Данные каталога Hettich: высота корпуса 372–688 мм, вес фасада 2,5–15,3 кг.' },
@@ -580,19 +597,19 @@ const LIFT_OPTIONS = [
     desc: 'Складной фасад из двух частей. Данные каталога Hettich: высота корпуса 440–925 мм, вес фасада 3,8–15,4 кг.' },
   { id: 'kesse_flap_mini', brand: 'Kesseböhmer', name: 'FREEflap mini', kind: 'swing', store: '', hMin: 200, hMax: 450, wMin: 0.6, wMax: 14.7, price: 0, style: 'strut', color: 12896460,
     photo: '', url: 'https://www.kesseboehmer.com/en/storage-solutions/kitchen/wall-units/freelift-family/freeflap',
-    desc: 'Компактный откидной механизм, глубина установки 118 мм. Высота корпуса 200–450 мм, вес фасада 0,6–14,7 кг в зависимости от типа A/B/C.' },
+    desc: 'Компактный откидной механизм. Высота корпуса 200–450 мм, вес фасада 0,6–14,7 кг.' },
   { id: 'kesse_flap_forte', brand: 'Kesseböhmer', name: 'FREEflap forte', kind: 'swing', store: '', hMin: 350, hMax: 650, wMin: 2.6, wMax: 27.3, price: 0, style: 'strut', color: 12896460,
     photo: '', url: 'https://www.kesseboehmer.com/en/storage-solutions/kitchen/wall-units/freelift-family/freeflap',
-    desc: 'Усиленный откидной механизм для тяжёлых фасадов, до 27 кг. Высота корпуса 350–650 мм.' },
+    desc: 'Усиленный откидной механизм, до 27 кг. Высота корпуса 350–650 мм.' },
   { id: 'kesse_freeswing', brand: 'Kesseböhmer', name: 'FREEswing', kind: 'swing', store: '', hMin: 600, hMax: 670, wMin: 2.5, wMax: 14.5, price: 0, style: 'arm', color: 12106944,
     photo: '', url: 'https://www.kesseboehmer.com/en/storage-solutions/kitchen/wall-units/freelift-family/freeflap',
-    desc: 'Подъёмник из семейства FREElift, фасад поднимается над шкафом. Данные по высотам 600 и 670 мм, вес фасада 2,5–14,5 кг.' },
+    desc: 'Подъёмник семейства FREElift, фасад поднимается над шкафом. Данные по высотам 600 и 670 мм, вес 2,5–14,5 кг.' },
   { id: 'kesse_freeslide', brand: 'Kesseböhmer', name: 'FREEslide', kind: 'parallel', store: '', hMin: 380, hMax: 600, wMin: 3.0, wMax: 17.4, price: 0, style: 'arm', color: 12106944,
     photo: '', url: 'https://www.kesseboehmer.com/en/storage-solutions/kitchen/wall-units/freelift-family/freeflap',
-    desc: 'Параллельный подъём фасада, подходит для ниш под СВЧ. Высота корпуса 380–600 мм, вес фасада до 17,4 кг.' },
+    desc: 'Параллельный подъём фасада. Высота корпуса 380–600 мм, вес до 17,4 кг.' },
   { id: 'kesse_freefold', brand: 'Kesseböhmer', name: 'FREEfold', kind: 'fold', store: '', hMin: 650, hMax: 1040, wMin: 3.9, wMax: 20.0, price: 0, style: 'arm', color: 12106944,
     photo: '', url: 'https://www.kesseboehmer.com/en/storage-solutions/kitchen/wall-units/freelift-family/freeflap',
-    desc: 'Складной подъёмник для высоких и тяжёлых фасадов, подходит для низких потолков. Высота фасада 650–1040 мм, вес до 20 кг.' }
+    desc: 'Складной подъёмник для высоких и тяжёлых фасадов. Высота фасада 650–1040 мм, вес до 20 кг.' }
 ];
 LIFT_OPTIONS.forEach(o => { if (!o.motion) o.motion = (o.kind === 'fold') ? 'fold' : (o.kind === 'parallel') ? 'parallel' : (/^(blum_hs|hettich_hs|kesse_freeswing)$/.test(o.id) ? 'upover' : 'flap'); });
 function liftMotion(u) {
@@ -675,9 +692,21 @@ function buildLiftRig(group, pivot, W, T, D, yTop, mechId) {
   updateLiftRig(group);
 }
 
+function drawerSysOf(u) { return HARDWARE.drawer.find(x => x.id === (u.ds || currentDrawer)) || HARDWARE.drawer[0]; }
+function addInnerDrawer(dGroup, W, D, T, frontH) {
+  const ig = new THREE.Group();
+  const bw = W - 2 * T - 80, bd = D - 120, y0 = 16 + T + Math.max(10, frontH - 130);
+  makeBox(bw, 8, bd, bodyMat, T + 40, y0, -bd - 30, ig);
+  makeBox(8, 70, bd, bodyMat, T + 40, y0 + 8, -bd - 30, ig);
+  makeBox(8, 70, bd, bodyMat, T + 40 + bw - 8, y0 + 8, -bd - 30, ig);
+  makeBox(bw - 16, 70, 8, bodyMat, T + 48, y0 + 8, -bd - 30, ig);
+  makeBox(bw - 16, 70, 8, doorMat, T + 48, y0 + 8, -50, ig);
+  dGroup.add(ig);
+  ig.userData = { isOpen: false, targetZ: 0, type: 'drawer', openZ: 220, baseZ: 0.0001 };
+}
 function addDrawerUnit(group, W, D, T, baseY, frontH, frontW, ds) {
   const dGroup = new THREE.Group();
-  dGroup.position.set(0, baseY, D);
+  dGroup.position.set(0, baseY, D + FACADE_GAP);
   const front = makeBox(frontW, frontH, T, doorMat, (W - frontW) / 2, 0, 0, dGroup);
   makeHandle(dGroup, 'h', W / 2, frontH / 2, Math.min(200, W - 100));
   const boxD = D - 50, boxH = Math.max(80, frontH - 50), boxW = W - 2 * T - 40;
@@ -697,15 +726,16 @@ function addDrawerUnit(group, W, D, T, baseY, frontH, frontW, ds) {
   makeBox(12, 10, boxD * 0.9, railMat, T + 6, startY + 2, startZ, dGroup);
   makeBox(12, 10, boxD * 0.9, railMat, startX + boxW + 2, startY + 2, startZ, dGroup);
   group.add(dGroup);
-  dGroup.userData = { isOpen: false, targetZ: 0, type: 'drawer', openZ: 380, baseZ: D };
+  dGroup.userData = { isOpen: false, targetZ: 0, type: 'drawer', openZ: 380, baseZ: D + FACADE_GAP };
   front.userData = { parentPivot: dGroup };
   group.userData.interactiveObjects.push(front);
+  return dGroup;
 }
 
 // ---- построение модуля ----
 function addDoorLeaf(group, pivotX, pivotY, leafX, leafW, leafH, T, D, hingeSide, handleX, handleY, openAngle) {
   const pv = new THREE.Group();
-  pv.position.set(pivotX, pivotY, D);
+  pv.position.set(pivotX, pivotY, D + FACADE_GAP);
   const door = makeBox(leafW, leafH, T, doorMat, leafX, 0, 0, pv);
   makeHandle(pv, 'v', handleX, handleY, 140);
   addHinges(pv, hingeSide, leafH);
@@ -716,18 +746,54 @@ function addDoorLeaf(group, pivotX, pivotY, leafX, leafW, leafH, T, D, hingeSide
   return pv;
 }
 
-const glassMat = new THREE.MeshStandardMaterial({ color: 0xaed4e6, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.3 });
+const GLASS_TYPES = [
+  { id: 'clear', name: 'Прозрачное', color: 0xcfe4ee, opacity: 0.22, rough: 0.05, metal: 0.1 },
+  { id: 'frosted', name: 'Матовое', color: 0xeef2f4, opacity: 0.8, rough: 0.85, metal: 0 },
+  { id: 'bronze', name: 'Светло-коричневое (бронза)', color: 0xb8987a, opacity: 0.45, rough: 0.05, metal: 0.1 },
+  { id: 'graphite', name: 'Графитовое', color: 0x3a3e43, opacity: 0.65, rough: 0.05, metal: 0.2 },
+  { id: 'mirror', name: 'Зеркало', color: 0xe3e8ec, opacity: 1, rough: 0.02, metal: 1 }
+];
+const ARISTO_FRAMES = [
+  { id: 'mdf', name: 'Рамка из МДФ (как фасад)', color: null },
+  { id: 'silver_m', name: 'Aristo: серебро матовое', color: 0xc9cccf },
+  { id: 'silver_b', name: 'Aristo: серебро крацованное', color: 0xb3b7bb },
+  { id: 'gold_m', name: 'Aristo: золото матовое', color: 0xc5a45a },
+  { id: 'gold_b', name: 'Aristo: золото крацованное', color: 0xb8944c },
+  { id: 'champagne', name: 'Aristo: шампань матовая', color: 0xcdb893 },
+  { id: 'bronze_m', name: 'Aristo: бронза матовая', color: 0x7b5d40 },
+  { id: 'black_m', name: 'Aristo: чёрный матовый', color: 0x1f2022 },
+  { id: 'black_b', name: 'Aristo: чёрный крацованный', color: 0x2b2c2e },
+  { id: 'white_m', name: 'Aristo: белый матовый', color: 0xf1f1ee },
+  { id: 'white_g', name: 'Aristo: белый глянец', color: 0xffffff }
+];
+const glassMats = {}, frameMats = {};
+function glassMatFor(id) {
+  const g = GLASS_TYPES.find(x => x.id === id) || GLASS_TYPES[0];
+  if (!glassMats[g.id]) glassMats[g.id] = new THREE.MeshStandardMaterial({ color: g.color, roughness: g.rough, metalness: g.metal, transparent: g.opacity < 1, opacity: g.opacity });
+  return glassMats[g.id];
+}
+function frameMatFor(id) {
+  const f = ARISTO_FRAMES.find(x => x.id === id);
+  if (!f || f.color === null) return doorMat;
+  if (!frameMats[f.id]) frameMats[f.id] = new THREE.MeshStandardMaterial({ color: f.color, roughness: id.indexOf('_g') > 0 ? 0.2 : 0.4, metalness: 0.8 });
+  return frameMats[f.id];
+}
+function glassInfo(u) {
+  const g = GLASS_TYPES.find(x => x.id === u.glass) || GLASS_TYPES[0], f = ARISTO_FRAMES.find(x => x.id === u.frame) || ARISTO_FRAMES[0];
+  return 'стекло ' + g.name.toLowerCase() + ', ' + (f.id === 'mdf' ? 'рамка МДФ' : 'рамка ' + f.name.replace('Aristo: ', 'Аристо, ')) + '; стекло заказывается отдельно';
+}
 function addGlassLeaf(group, pivotX, pivotY, leafX, leafW, leafH, T, D, hingeSide, handleX, handleY, openAngle) {
   const pv = new THREE.Group();
-  pv.position.set(pivotX, pivotY, D);
-  const fr = 40;
+  pv.position.set(pivotX, pivotY, D + FACADE_GAP);
+  const u = group.userData, alu = !!u.frame && u.frame !== 'mdf';
+  const fr = alu ? 20 : 40, Tf = alu ? Math.min(T, 20) : T, fm = alu ? frameMatFor(u.frame) : doorMat;
   const parts = [
-    makeBox(leafW, fr, T, doorMat, leafX, 0, 0, pv),
-    makeBox(leafW, fr, T, doorMat, leafX, leafH - fr, 0, pv),
-    makeBox(fr, leafH - 2 * fr, T, doorMat, leafX, fr, 0, pv),
-    makeBox(fr, leafH - 2 * fr, T, doorMat, leafX + leafW - fr, fr, 0, pv)
+    makeBox(leafW, fr, Tf, fm, leafX, 0, 0, pv),
+    makeBox(leafW, fr, Tf, fm, leafX, leafH - fr, 0, pv),
+    makeBox(fr, leafH - 2 * fr, Tf, fm, leafX, fr, 0, pv),
+    makeBox(fr, leafH - 2 * fr, Tf, fm, leafX + leafW - fr, fr, 0, pv)
   ];
-  const gl = makeBox(leafW - 2 * fr, leafH - 2 * fr, 4, glassMat, leafX + fr, fr, T / 2 - 2, pv);
+  const gl = makeBox(leafW - 2 * fr, leafH - 2 * fr, 4, glassMatFor(u.glass), leafX + fr, fr, Tf / 2 - 2, pv);
   gl.castShadow = false;
   makeHandle(pv, 'v', handleX, handleY, 140);
   addHinges(pv, hingeSide, leafH);
@@ -743,21 +809,18 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
   const old = group.userData || {};
   const isUp = (layerOf({ type }) === 'up');
   const side = old.side || 'left', wall = old.wall || 'back', s = old.s || 0;
-  const fp = (isCorner(type) || isUp) ? 'none' : (old.fp || 'none');
+  const fp = (type === 'corner' || isUp) ? 'none' : (old.fp || 'none');
   const upper = old.upper || 'single', upperHandle = old.upperHandle || 'right', lift = !!old.lift, liftH = old.liftH || 400;
   const mountY = old.mountY || 0;
+  const glass = old.glass || 'clear', frame = old.frame || 'mdf';
+  const apron = !!old.apron, handle = old.handle || null, fpW = old.fpW || FP_W, inner = !!old.inner;
+  const ds = old.ds || null, nl = old.nl || 0, dh = old.dh || 0, bt = old.bt || 16, satDepth = old.satDepth || 0;
   const liftMech = old.liftMech || 'none', liftOpen = old.liftOpen || 'handle';
   const shelves = (old.shelves !== undefined) ? old.shelves : true;
   const shelfGap = old.shelfGap || 340, shelfStep = old.shelfStep || 10;
-  group.userData = { type, W, H, D, T, Legs_H, side, wall, s, fp, upper, upperHandle, lift, liftH, liftMech, liftOpen, shelves, shelfGap, shelfStep, mountY, interactiveObjects: [] };
-
-  const fw = facadeWidths(group.userData);
-  const label = makeLabel((type === 'open' || type === 'wallOpen') ? 'Открытая секция' : type === 'tower'
-    ? 'Верх ' + Math.round(towerFacadeH(group.userData)) + ' мм'
-    : 'Фасад ' + fw.map(v => Math.round(v * 10) / 10).join(' + ') + ' мм');
-  label.position.set(W / 2, Legs_H + H + 80, D);
-  label.visible = !presentMode;
-  group.add(label);
+  group.userData = { type, W, H, D, T, Legs_H, side, wall, s, fp, upper, upperHandle, lift, liftH, liftMech, liftOpen, shelves, shelfGap, shelfStep, mountY, glass, frame, apron, handle, fpW, inner, ds, nl, dh, bt, satDepth, interactiveObjects: [] };
+  buildHandleId = handle;
+  const gt = geoType(type, W), Df = D + FACADE_GAP;
 
   if (!isUp) {
     const legGeo = new THREE.CylinderGeometry(20, 20, Legs_H, 16);
@@ -768,17 +831,23 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
     });
     makeBox(W, Legs_H, T, doorMat, 0, 0, D - 50, group);
   }
-  makeBox(W - 4, H - 4, 3, hdfMat, 2, Legs_H + 2, 0, group);
+  makeBox(W - 4, H - 4, HDF_T, hdfMat, 2, Legs_H + 2, -HDF_T, group);
   if (fp !== 'none') {
-    const fx = (fp === 'left') ? -FP_W : W;
-    makeBox(FP_W, H - 4, T, doorMat, fx, Legs_H + 2, D, group);
-    makeBox(FP_W, Legs_H, T, doorMat, fx, 0, D - 50, group);
+    const fx = (fp === 'left') ? -fpW : W;
+    makeBox(fpW, H - 4, T, doorMat, fx, Legs_H + 2, Df, group);
+    makeBox(fpW, Legs_H, T, doorMat, fx, 0, D - 50, group);
   }
-  if (type !== 'wallDry') makeBox(W, T, D, bodyMat, 0, Legs_H, 0, group);
-  makeBox(T, H - T, D, bodyMat, 0, Legs_H + T, 0, group);
-  makeBox(T, H - T, D, bodyMat, W - T, Legs_H + T, 0, group);
+  if (isUp) {
+    if (type !== 'wallDry') makeBox(W - 2 * T, T, D, bodyMat, T, Legs_H, 0, group);
+    makeBox(T, H, D, bodyMat, 0, Legs_H, 0, group);
+    makeBox(T, H, D, bodyMat, W - T, Legs_H, 0, group);
+  } else {
+    makeBox(W, T, D, bodyMat, 0, Legs_H, 0, group);
+    makeBox(T, H - T, D, bodyMat, 0, Legs_H + T, 0, group);
+    makeBox(T, H - T, D, bodyMat, W - T, Legs_H + T, 0, group);
+  }
   const topY = Legs_H + H - T;
-  if (type === 'tower' || isUp) {
+  if (isTall(type) || isUp) {
     makeBox(W - 2 * T, T, D, bodyMat, T, topY, 0, group);
   } else {
     makeBox(W - 2 * T, T, 80, bodyMat, T, topY, 0, group);
@@ -788,12 +857,33 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
   const midShelfY = Legs_H + T + (H - 2 * T) / 2;
   const hy = isUp ? 110 : H - 110;
 
+  const flipH = (upperHandle === 'left');
+  const leaf1 = (y, h, hY) => {
+    if (!flipH) addDoorLeaf(group, 2, y, 0, W - 4, h, T, D, 1, W - 38, hY, -Math.PI / 2);
+    else addDoorLeaf(group, W - 2, y, -(W - 4), W - 4, h, T, D, -1, -(W - 4) + 34, hY, Math.PI / 2);
+  };
+  const leaf2 = (y, h, hY) => {
+    const lw = (W - 6) / 2;
+    addDoorLeaf(group, 2, y, 0, lw, h, T, D, 1, lw - 18, hY, -Math.PI / 2);
+    addDoorLeaf(group, W - 2, y, -lw, lw, h, T, D, -1, -lw + 18, hY, Math.PI / 2);
+  };
+  const leafAuto = (y, h, hY) => { if (W <= 600) leaf1(y, h, hY); else leaf2(y, h, hY); };
+  const drawOvenAt = (yO) => {
+    makeBox(W - 2 * T - 2, 580, D - 60, applBodyMat, T + 1, yO + 10, 20, group);
+    makeBox(W - 5, 595, 30, applGlassMat, 2.5, yO + 2.5, D - 15, group);
+    makeBox(W - 5, 75, 4, applSteelMat, 2.5, yO + 2.5 + 520, D + 15, group);
+    makeBox(Math.min(470, W - 130), 300, 3, applDarkMat, W / 2 - Math.min(470, W - 130) / 2, yO + 120, D + 15, group);
+    const ob = cyl(6, Math.min(420, W - 180), applSteelMat);
+    ob.rotation.z = Math.PI / 2; ob.position.set(W / 2, yO + 2.5 + 470, D + 45);
+    group.add(ob);
+  };
+
   if (type === 'tower') {
     const dZ = 360, ovenH = 600, mwH = 390;
     const yD = Legs_H + T, sh1 = yD + dZ, yO = sh1 + T, sh2 = yO + ovenH, yM = sh2 + T, sh3 = yM + mwH;
     const yTop = Legs_H + H;
     const fH = (yTop - 2 - (lift ? liftH + 3 : 0)) - (sh3 + 1.5);
-    const ds = HARDWARE.drawer.find(x => x.id === currentDrawer) || HARDWARE.drawer[0];
+    const ds = drawerSysOf(group.userData);
 
     [sh1, sh2, sh3].forEach(y => makeBox(W - 2 * T, T, D, bodyMat, T, y, 0, group));
     addDrawerUnit(group, W, D, T, yD + 1.5, 357, 567, ds);
@@ -821,7 +911,7 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
     if (lift) {
       makeBox(W - 2 * T, T, D, bodyMat, T, yTop - 2 - liftH - 1.5 - T / 2, 0, group);
       const pF = new THREE.Group();
-      pF.position.set(2, yTop - 2, D);
+      pF.position.set(2, yTop - 2, Df);
       const dF = makeBox(W - 4, liftH, T, doorMat, 0, -liftH, 0, pF);
       if (liftOpen === 'handle') {
         makeHandle(pF, 'h', (W - 4) / 2, -liftH + 50, Math.min(200, W - 100));
@@ -851,12 +941,11 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
       addDoorLeaf(group, 2, yF, 0, W - 4, fH, T, D, 1, W - 38, 100, -Math.PI / 2);
     }
 
-  } else if (type === 'door1' || type === 'wall1') {
-    makeBox(W - 2 * T - 2, T, D - 20, bodyMat, T + 1, midShelfY, 0, group);
-    if (upperHandle === 'left') addDoorLeaf(group, W - 2, Legs_H + 2, -(W - 4), W - 4, H - 4, T, D, -1, -(W - 4) + 34, hy, Math.PI / 2);
-    else addDoorLeaf(group, 2, Legs_H + 2, 0, W - 4, H - 4, T, D, 1, W - 38, hy, -Math.PI / 2);
+  } else if (gt === 'door1' || type === 'wall1' || type === 'sink1') {
+    if (type !== 'sink1') makeBox(W - 2 * T - 2, T, D - 20, bodyMat, T + 1, midShelfY, 0, group);
+    leaf1(Legs_H + 2, H - 4, hy);
 
-  } else if (type === 'door2' || type === 'wall2' || type === 'mezz') {
+  } else if (gt === 'door2' || type === 'wall2' || type === 'mezz') {
     if (type !== 'mezz') makeBox(W - 2 * T - 2, T, D - 20, bodyMat, T + 1, midShelfY, 0, group);
     const leafW = (W - 6) / 2;
     addDoorLeaf(group, 2, Legs_H + 2, 0, leafW, H - 4, T, D, 1, leafW - 18, hy, -Math.PI / 2);
@@ -868,7 +957,7 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
     const fH = H - 4;
     if (motion === 'fold') {
       const hf = (fH - 3) / 2;
-      const p1 = new THREE.Group(); p1.position.set(2, Legs_H + H - 2, D);
+      const p1 = new THREE.Group(); p1.position.set(2, Legs_H + H - 2, Df);
       const p2 = new THREE.Group(); p2.position.set(0, -hf - 3, 0);
       const f1 = makeBox(W - 4, hf, T, doorMat, 0, -hf, 0, p1);
       const f2 = makeBox(W - 4, hf, T, doorMat, 0, -hf, 0, p2);
@@ -880,16 +969,16 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
       f1.userData = { parentPivot: p1 }; f2.userData = { parentPivot: p2 };
       group.userData.interactiveObjects.push(f1, f2);
     } else if (motion === 'parallel') {
-      const pf = new THREE.Group(); pf.position.set(0, Legs_H, D);
+      const pf = new THREE.Group(); pf.position.set(0, Legs_H, Df);
       const ff = makeBox(W - 4, fH, T, doorMat, 2, 2, 0, pf);
       makeHandle(pf, 'h', W / 2, 50, Math.min(200, W - 100));
       group.add(pf);
-      pf.userData = { isOpen: false, type: 'slide', baseY: Legs_H, baseZ: D, targetY: 0, targetZ: 0, openY: fH * 0.85, openZ: 0 };
+      pf.userData = { isOpen: false, type: 'slide', baseY: Legs_H, baseZ: Df, targetY: 0, targetZ: 0, openY: fH * 0.85, openZ: 0 };
       ff.userData = { parentPivot: pf };
       group.userData.interactiveObjects.push(ff);
     } else {
       const pF = new THREE.Group();
-      pF.position.set(2, Legs_H + H - 2, D);
+      pF.position.set(2, Legs_H + H - 2, Df);
       const dF = makeBox(W - 4, fH, T, doorMat, 0, -fH, 0, pF);
       makeHandle(pF, 'h', (W - 4) / 2, -fH + 50, Math.min(200, W - 100));
       group.add(pF);
@@ -907,25 +996,66 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
     const doorW = Math.min(600, Math.max(350, W - 650)), blindW = W - doorW - 6;
     const flip = (upperHandle === 'left');
     if (side === 'left') {
-      makeBox(blindW, H - 4, T, doorMat, 2, Legs_H + 2, D, group);
+      makeBox(blindW, H - 4, T, doorMat, 2, Legs_H + 2, Df, group);
       if (!flip) addDoorLeaf(group, W - 2, Legs_H + 2, -doorW, doorW, H - 4, T, D, -1, -doorW + 18, H - 110, Math.PI / 2);
       else addDoorLeaf(group, W - 2 - doorW, Legs_H + 2, 0, doorW, H - 4, T, D, 1, doorW - 18, H - 110, -Math.PI / 2);
     } else {
-      makeBox(blindW, H - 4, T, doorMat, doorW + 4, Legs_H + 2, D, group);
+      makeBox(blindW, H - 4, T, doorMat, doorW + 4, Legs_H + 2, Df, group);
       if (!flip) addDoorLeaf(group, 2, Legs_H + 2, 0, doorW, H - 4, T, D, 1, doorW - 18, H - 110, -Math.PI / 2);
       else addDoorLeaf(group, 2 + doorW, Legs_H + 2, -doorW, doorW, H - 4, T, D, -1, -doorW + 18, H - 110, Math.PI / 2);
     }
 
+  } else if (gt === 'drawers2' || gt === 'drawers3') {
+    const n = (gt === 'drawers2') ? 2 : 3, gap = 3;
+    const frontH = (H - (n + 1) * gap) / n;
+    const ds = drawerSysOf(group.userData);
+    for (let i = 0; i < n; i++) {
+      const dg = addDrawerUnit(group, W, D, T, Legs_H + gap + i * (frontH + gap), frontH, W - 4, ds);
+      if (inner && n === 2 && i === 0) addInnerDrawer(dg, W, D, T, frontH);
+    }
+
+  } else if (type === 'sink') {
+    const leafW = (W - 6) / 2;
+    addDoorLeaf(group, 2, Legs_H + 2, 0, leafW, H - 4, T, D, 1, leafW - 18, hy, -Math.PI / 2);
+    addDoorLeaf(group, W - 2, Legs_H + 2, -leafW, leafW, H - 4, T, D, -1, -leafW + 18, hy, Math.PI / 2);
+
+  } else if (type === 'drawerDoor1' || type === 'drawerDoor2') {
+    const dfH = 180, yDr = Legs_H + H - 3 - dfH, doorH = yDr - 3 - (Legs_H + 2);
+    const ds = drawerSysOf(group.userData);
+    makeBox(W - 2 * T - 2, T, D - 20, bodyMat, T + 1, Legs_H + T + doorH / 2, 0, group);
+    addDrawerUnit(group, W, D, T, yDr, dfH, W - 4, ds);
+    if (type === 'drawerDoor1') leaf1(Legs_H + 2, doorH, doorH - 110); else leaf2(Legs_H + 2, doorH, doorH - 110);
+
+  } else if (type === 'oven') {
+    const ovenH = 600, shTop = Legs_H + H - ovenH;
+    const ds = drawerSysOf(group.userData);
+    makeBox(W - 2 * T, T, D, bodyMat, T, shTop - T, 0, group);
+    addDrawerUnit(group, W, D, T, Legs_H + 2, 155, W - 3, ds);
+    drawOvenAt(shTop);
+
+  } else if (type === 'open') {
+    const inner2 = H - 2 * T;
+    [1, 2].forEach(k => makeBox(W - 2 * T - 2, T, D - 20, bodyMat, T + 1, Legs_H + T + k * inner2 / 3 - T / 2, 0, group));
+
+  } else if (type === 'bottle' || type === 'cargo') {
+    const ds = drawerSysOf(group.userData);
+    const fhB = H - 6;
+    addDrawerUnit(group, W, D, T, Legs_H + 3, fhB, W - 4, ds);
+    const dg = group.children[group.children.length - 1];
+    const bw = W - 2 * T - 40;
+    (type === 'cargo' ? [0.12, 0.3, 0.48, 0.66, 0.84] : [0.25, 0.5, 0.75]).forEach(k => makeBox(bw, 6, D - 50, railMat, T + 20, 12 + k * fhB, -(D - 50), dg));
+    [0, 1].forEach(i => makeBox(6, fhB - 60, 6, railMat, T + 20 + i * (bw - 6), 40, -30, dg));
+
   } else if (type === 'wallPull') {
     const fHt = H - 4, bd = D - 60, bw = W - 2 * T - 40;
-    const pg = new THREE.Group(); pg.position.set(0, Legs_H, D);
+    const pg = new THREE.Group(); pg.position.set(0, Legs_H, Df);
     const fc = makeBox(W - 4, fHt, T, doorMat, 2, 2, 0, pg);
     makeHandle(pg, 'h', W / 2, 50, Math.min(200, W - 100));
     makeBox(8, fHt - 40, bd, railMat, T + 20, 20, -bd, pg);
     makeBox(8, fHt - 40, bd, railMat, W - T - 28, 20, -bd, pg);
     [0.18, 0.5, 0.82].forEach(k => makeBox(bw, 8, bd, bodyMat, T + 20, 20 + k * (fHt - 60), -bd, pg));
     group.add(pg);
-    pg.userData = { isOpen: false, type: 'slide', baseY: Legs_H, baseZ: D, targetY: 0, targetZ: 0, openY: -Math.min(300, H * 0.4), openZ: Math.min(380, D) };
+    pg.userData = { isOpen: false, type: 'slide', baseY: Legs_H, baseZ: Df, targetY: 0, targetZ: 0, openY: -Math.min(300, H * 0.4), openZ: Math.min(380, D) };
     fc.userData = { parentPivot: pg };
     group.userData.interactiveObjects.push(fc);
 
@@ -941,13 +1071,7 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
       makeBox(iw, 4, 4, applSteelMat, T + 20, y, D - 40, group);
       for (let i = 0; i < n; i++) makeBox(3, 60, 3, applSteelMat, T + 20 + i * stp, y + 4, D - 40, group);
     });
-    if (W <= 600) {
-      addDoorLeaf(group, 2, Legs_H + 2, 0, W - 4, H - 4, T, D, 1, W - 38, hy, -Math.PI / 2);
-    } else {
-      const leafW = (W - 6) / 2;
-      addDoorLeaf(group, 2, Legs_H + 2, 0, leafW, H - 4, T, D, 1, leafW - 18, hy, -Math.PI / 2);
-      addDoorLeaf(group, W - 2, Legs_H + 2, -leafW, leafW, H - 4, T, D, -1, -leafW + 18, hy, Math.PI / 2);
-    }
+    leafAuto(Legs_H + 2, H - 4, hy);
 
   } else if (type === 'wallGlass') {
     makeBox(W - 2 * T - 2, T, D - 20, bodyMat, T + 1, midShelfY, 0, group);
@@ -960,22 +1084,50 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
     }
 
   } else if (type === 'wallOpen') {
-    const inner = H - 2 * T;
-    [1, 2].forEach(k => makeBox(W - 2 * T - 2, T, D - 20, bodyMat, T + 1, Legs_H + T + k * inner / 3 - T / 2, 0, group));
+    const inner2 = H - 2 * T;
+    [1, 2].forEach(k => makeBox(W - 2 * T - 2, T, D - 20, bodyMat, T + 1, Legs_H + T + k * inner2 / 3 - T / 2, 0, group));
 
-  } else if (type === 'bottle') {
-    const ds = HARDWARE.drawer.find(x => x.id === currentDrawer) || HARDWARE.drawer[0];
-    const fhB = H - 6;
-    addDrawerUnit(group, W, D, T, Legs_H + 3, fhB, W - 4, ds);
-    const dg = group.children[group.children.length - 1];
-    const bw = W - 2 * T - 40;
-    [0.25, 0.5, 0.75].forEach(k => makeBox(bw, 6, D - 50, railMat, T + 20, 12 + k * fhB, -(D - 50), dg));
-    [0, 1].forEach(i => makeBox(6, fhB - 60, 6, railMat, T + 20 + i * (bw - 6), 40, -30, dg));
+  } else if (type === 'tallFridge') {
+    const nicheH = 1780, yN = Legs_H + T, sh = yN + nicheH, yTop = Legs_H + H;
+    makeBox(W - 2 * T, T, D, bodyMat, T, sh, 0, group);
+    makeBox(W - 2 * T - 4, nicheH - 10, D - 130, applBodyMat, T + 2, yN + 5, 40, group);
+    makeBox(W - 2 * T - 4, nicheH - 10, 40, applSteelMat, T + 2, yN + 5, D - 90, group);
+    const lowTop = sh + T / 2 - 1.5, upBot = sh + T / 2 + 1.5;
+    leaf1(Legs_H + 2, lowTop - (Legs_H + 2), Math.min(1000, lowTop - Legs_H - 100));
+    leaf1(upBot, yTop - 2 - upBot, 110);
 
-  } else if (type === 'drawers2' || type === 'drawers3') {
-    const n = (type === 'drawers2') ? 2 : 3, gap = 3;
-    const frontH = (H - (n + 1) * gap) / n;
-    const ds = HARDWARE.drawer.find(x => x.id === currentDrawer) || HARDWARE.drawer[0];
-    for (let i = 0; i < n; i++) addDrawerUnit(group, W, D, T, Legs_H + gap + i * (frontH + gap), frontH, W - 4, ds);
+  } else if (type === 'pantry') {
+    const yS = Legs_H + 1100, yTop = Legs_H + H;
+    for (let k = 1; k <= 5; k++) makeBox(W - 2 * T - 2, T, D - 20, bodyMat, T + 1, Legs_H + T + k * (H - 2 * T) / 6 - T / 2, 0, group);
+    leafAuto(Legs_H + 2, yS - (Legs_H + 2), yS - (Legs_H + 2) - 110);
+    leafAuto(yS + 3, yTop - 2 - (yS + 3), 110);
+
+  } else if (type === 'tallUtility') {
+    const yTop = Legs_H + H, yS = Legs_H + 1500;
+    makeBox(W - 2 * T - 2, T, D - 20, bodyMat, T + 1, yS - T / 2, 0, group);
+    [1, 2].forEach(k => makeBox(W - 2 * T - 2, T, D - 20, bodyMat, T + 1, yS + k * (yTop - T - yS) / 3, 0, group));
+    leaf1(Legs_H + 2, 1498, 1000);
+    leaf1(yS + 3, yTop - 2 - (yS + 3), 110);
+
+  } else if (type === 'tallDrawers') {
+    const n = 4, gap = 3, fh = (H - (n + 1) * gap) / n;
+    const ds = drawerSysOf(group.userData);
+    for (let i = 0; i < n; i++) addDrawerUnit(group, W, D, T, Legs_H + gap + i * (fh + gap), fh, W - 4, ds);
+
+  } else if (type === 'towerOven') {
+    const ds = drawerSysOf(group.userData);
+    const yD = Legs_H + T, sh1 = yD + 720, yO = sh1 + T, sh2 = yO + 600, yTop = Legs_H + H;
+    [sh1, sh2].forEach(y => makeBox(W - 2 * T, T, D, bodyMat, T, y, 0, group));
+    const d1 = addDrawerUnit(group, W, D, T, yD + 1.5, 357, W - 4, ds);
+    addDrawerUnit(group, W, D, T, yD + 361.5, 357, W - 4, ds);
+    if (inner) addInnerDrawer(d1, W, D, T, 357);
+    drawOvenAt(yO);
+    const yU = sh2 + T;
+    [1, 2].forEach(k => makeBox(W - 2 * T - 2, T, D - 20, bodyMat, T + 1, yU + k * (yTop - T - yU) / 3, 0, group));
+    leaf1(yU + 1.5, yTop - 2 - (yU + 1.5), 110);
+
+  } else if (type === 'tallOpen') {
+    const inner2 = H - 2 * T;
+    for (let k = 1; k <= 6; k++) makeBox(W - 2 * T - 2, T, D - 20, bodyMat, T + 1, Legs_H + T + k * inner2 / 7 - T / 2, 0, group);
   }
 }
