@@ -896,16 +896,22 @@ function addGrilleLeaf(group, pivotX, pivotY, leafX, leafW, leafH, T, D, hingeSi
   parts.forEach(m => { m.userData = { parentPivot: pv }; group.userData.interactiveObjects.push(m); });
   return pv;
 }
-function addInnerDrawer(dGroup, W, D, T, frontH) {
+function addInnerDrawer(group, dGroup, W, D, T, frontH) {
   const ig = new THREE.Group();
-  const bw = W - 2 * T - 80, bd = D - 120, y0 = 12 + T + Math.max(10, frontH - 130);
-  makeBox(bw, 8, bd, bodyMat, T + 40, y0, -bd - 30, ig);
-  makeBox(8, 70, bd, bodyMat, T + 40, y0 + 8, -bd - 30, ig);
-  makeBox(8, 70, bd, bodyMat, T + 40 + bw - 8, y0 + 8, -bd - 30, ig);
-  makeBox(bw - 16, 70, 8, bodyMat, T + 48, y0 + 8, -bd - 30, ig);
-  makeBox(bw - 16, 70, 8, doorMat, T + 48, y0 + 8, -50, ig);
+  const boxD = D - 50, boxH = Math.max(80, frontH - 50);
+  const x0 = 2 * T + 24, iw = W - 2 * T - 40 - 2 * T - 8, idp = boxD - T - 40, z0 = -(boxD - T - 10);
+  const y0 = 12 + T + Math.max(70, Math.round(boxH * 0.5)), th = 70;
+  const parts = [
+    makeBox(iw, 8, idp, bodyMat, x0, y0, z0, ig),
+    makeBox(8, th, idp, bodyMat, x0, y0 + 8, z0, ig),
+    makeBox(8, th, idp, bodyMat, x0 + iw - 8, y0 + 8, z0, ig),
+    makeBox(iw - 16, th, 8, bodyMat, x0 + 8, y0 + 8, z0, ig),
+    makeBox(iw - 16, th, 8, doorMat, x0 + 8, y0 + 8, -30, ig)
+  ];
+  const rail = makeBox(8, 12, idp, railMat, x0 - 4, y0 - 4, z0, ig);
   dGroup.add(ig);
-  ig.userData = { isOpen: false, targetZ: 0, type: 'drawer', openZ: 220, baseZ: 0.0001 };
+  ig.userData = { isOpen: false, targetZ: 0, type: 'drawer', openZ: 260, baseZ: 0.0001 };
+  parts.forEach(p => { p.userData = { parentPivot: ig }; group.userData.interactiveObjects.push(p); });
 }
 function drawerSysOf(u) { return HARDWARE.drawer.find(x => x.id === (u.ds || currentDrawer)) || HARDWARE.drawer[0]; }
 
@@ -1216,7 +1222,7 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
     const ds = drawerSysOf(group.userData);
     for (let i = 0; i < n; i++) {
       const dg = addDrawerUnit(group, W, D, T, Legs_H + gap + i * (frontH + gap), frontH, W - 4, ds);
-      if (inner && n === 2 && i === 0) addInnerDrawer(dg, W, D, T, frontH);
+      if (inner && n === 2 && i === n - 1) addInnerDrawer(group, dg, W, D, T, frontH);
     }
 
   } else if (type === 'sink') {

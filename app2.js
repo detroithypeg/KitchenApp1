@@ -46,7 +46,7 @@ function addModule(type, defaultW, side) {
   if (c) {
     buildModuleGeometry(group, type, defaultW, c.H, c.D, 16, 0);
   } else {
-    const depth = (isTall(type) || type === 'oven') ? 560 : (isCorner(type) ? 564 : 500);
+    const depth = isTall(type) ? 560 : 500;
     buildModuleGeometry(group, type, defaultW, type === 'tower' ? 2100 : (isTall(type) ? Math.min(2100, roomHeight - 150) : 760), depth);
   }
   const spot = findSpot(group);
