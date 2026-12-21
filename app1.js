@@ -548,7 +548,7 @@ function facadeWidths(u) {
   if (u.type === 'pantry') { if (W <= 600) return [W - 4, W - 4]; const l = (W - 6) / 2; return [l, l, l, l]; }
   if (u.type === 'cargo' || u.type === 'tallDrawers') return [W - 4];
   if (u.type === 'towerOven') return [W - 4, W - 4, W - 4];
-  if (u.type === 'wallDry' || u.type === 'wallGlass') { if (W <= 600) return [W - 4]; const l = (W - 6) / 2; return [l, l]; }
+  if (u.type === 'wallDry' || u.type === 'wallGlass' || u.type === 'wallHood') { if (W <= 600) return [W - 4]; const l = (W - 6) / 2; return [l, l]; }
   if (u.type === 'sink') { const l = (W - 6) / 2; return [l, l]; }
   if (u.type === 'drawerDoor1') return [W - 4, W - 4];
   if (u.type === 'drawerDoor2') { const l = (W - 6) / 2; return [W - 4, l, l]; }
@@ -871,24 +871,48 @@ function addGlassLeaf(group, pivotX, pivotY, leafX, leafW, leafH, T, D, hingeSid
   return pv;
 }
 
-const grilleMat = new THREE.MeshStandardMaterial({ color: 0xdfe2e5, roughness: 0.45, metalness: 0.5 });
-const grilleBackMat = new THREE.MeshStandardMaterial({ color: 0x1b1c1e, roughness: 0.8 });
-function grillePlate(parent, x, y, w, h, T, list) {
-  list.push(makeBox(w, h, T, grilleBackMat, x, y, 0, parent));
-  const n = Math.max(2, Math.floor((h - 10) / 14));
-  for (let i = 0; i < n; i++) list.push(makeBox(w - 10, 5, 4, grilleMat, x + 5, y + 6 + i * ((h - 18) / Math.max(1, n - 1)), T, parent));
+const LATTICE = { pitch: 36, hole: 0.36, border: 6, frame: 70 };
+function makeLatticeMesh(w, h, T) {
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0); shape.lineTo(w, 0); shape.lineTo(w, h); shape.lineTo(0, h); shape.lineTo(0, 0);
+  const p = LATTICE.pitch, r = LATTICE.hole * p, b = LATTICE.border;
+  const nx = Math.floor((w - 2 * (b + r)) / p) + 1, ny = Math.floor((h - 2 * (b + r)) / p) + 1;
+  if (nx > 0 && ny > 0) {
+    const x0 = (w - (nx - 1) * p) / 2, y0 = (h - (ny - 1) * p) / 2;
+    for (let i = 0; i < nx; i++) for (let k = 0; k < ny; k++) {
+      const cx = x0 + i * p, cy = y0 + k * p, hole = new THREE.Path();
+      hole.moveTo(cx - r, cy); hole.lineTo(cx, cy + r); hole.lineTo(cx + r, cy); hole.lineTo(cx, cy - r); hole.lineTo(cx - r, cy);
+      shape.holes.push(hole);
+    }
+  }
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: T, bevelEnabled: false });
+  const uv = geo.attributes.uv;
+  if (uv) for (let n = 0; n < uv.count; n++) uv.setXY(n, uv.getX(n) / 1000, uv.getY(n) / 1000);
+  const mesh = new THREE.Mesh(geo, doorMat);
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  return mesh;
 }
 function addGrilleLeaf(group, pivotX, pivotY, leafX, leafW, leafH, T, D, hingeSide, handleX, handleY, openAngle, mode) {
   if (mode === 'none') return addDoorLeaf(group, pivotX, pivotY, leafX, leafW, leafH, T, D, hingeSide, handleX, handleY, openAngle);
   const pv = new THREE.Group();
   pv.position.set(pivotX, pivotY, D + FACADE_GAP);
   const parts = [];
-  if (mode === 'full') {
-    grillePlate(pv, leafX, 0, leafW, leafH, T, parts);
-  } else {
-    grillePlate(pv, leafX, 0, leafW, 100, T, parts);
+  const side = Math.min(LATTICE.frame, leafW * 0.22);
+  let wy0, wy1;
+  if (mode === 'full') { const m = Math.min(LATTICE.frame, leafH * 0.12); wy0 = m; wy1 = leafH - m; }
+  else { wy0 = 18; wy1 = 82; }
+  const wx0 = side, wx1 = leafW - side;
+  parts.push(makeBox(leafW, wy0, T, doorMat, leafX, 0, 0, pv));
+  parts.push(makeBox(wx0, wy1 - wy0, T, doorMat, leafX, wy0, 0, pv));
+  parts.push(makeBox(leafW - wx1, wy1 - wy0, T, doorMat, leafX + wx1, wy0, 0, pv));
+  if (mode === 'full') parts.push(makeBox(leafW, leafH - wy1, T, doorMat, leafX, wy1, 0, pv));
+  else {
+    parts.push(makeBox(leafW, 100 - wy1, T, doorMat, leafX, wy1, 0, pv));
     parts.push(makeBox(leafW, leafH - 103, T, doorMat, leafX, 103, 0, pv));
   }
+  const lat = makeLatticeMesh(wx1 - wx0, wy1 - wy0, T);
+  lat.position.set(leafX + wx0, wy0, 0);
+  pv.add(lat); parts.push(lat);
   makeHandle(pv, 'v', handleX, handleY, 140);
   addHinges(pv, hingeSide, leafH);
   group.add(pv);
@@ -927,11 +951,11 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
   const glass = old.glass || 'clear', frame = old.frame || 'mdf';
   const apron = !!old.apron, handle = old.handle || null, fpW = old.fpW || FP_W, inner = !!old.inner;
   const ds0 = old.ds || null, nl = old.nl || 0, dh = old.dh || 0, dhk = old.dhk || '', bt = old.bt || 16, satDepth = old.satDepth || 0;
-  const facades = old.facades || 0, grille = old.grille || 'none', grilleOn = old.grilleOn || 'both';
+  const facades = old.facades || 0, grille = old.grille || 'none', grilleOn = old.grilleOn || 'both', hood = old.hood || 'telescopic', dwHandle = old.dwHandle || 'middle';
   const liftMech = old.liftMech || 'none', liftOpen = old.liftOpen || 'handle';
   const shelves = (old.shelves !== undefined) ? old.shelves : true;
   const shelfGap = old.shelfGap || 340, shelfStep = old.shelfStep || 10;
-  group.userData = { type, W, H, D, T, Legs_H, side, wall, s, fp, upper, upperHandle, lift, liftH, liftMech, liftOpen, shelves, shelfGap, shelfStep, mountY, glass, frame, apron, handle, fpW, inner, ds: ds0, nl, dh, dhk, bt, satDepth, facades, grille, grilleOn, interactiveObjects: [] };
+  group.userData = { type, W, H, D, T, Legs_H, side, wall, s, fp, upper, upperHandle, lift, liftH, liftMech, liftOpen, shelves, shelfGap, shelfStep, mountY, glass, frame, apron, handle, fpW, inner, ds: ds0, nl, dh, dhk, bt, satDepth, facades, grille, grilleOn, hood, dwHandle, interactiveObjects: [] };
   buildHandleId = handle;
   const gt = geoType(type, W), Df = D + FACADE_GAP;
 
@@ -1247,6 +1271,53 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
   } else if (type === 'open') {
     const inner2 = H - 2 * T;
     [1, 2].forEach(k => makeBox(W - 2 * T - 2, T, D - 20, bodyMat, T + 1, Legs_H + T + k * inner2 / 3 - T / 2, 0, group));
+
+  } else if (type === 'dishwasher') {
+    const iw = W - 2 * T - 4, x0 = T + 2, yb = Legs_H + T + 4, yt = Legs_H + H - T - 6, ih = yt - yb, dpt = D - 40, z0 = 30;
+    makeBox(iw, 3, dpt, applSteelMat, x0, yb, z0, group);
+    makeBox(iw, 3, dpt, applSteelMat, x0, yt - 3, z0, group);
+    makeBox(3, ih, dpt, applSteelMat, x0, yb, z0, group);
+    makeBox(3, ih, dpt, applSteelMat, x0 + iw - 3, yb, z0, group);
+    makeBox(iw, ih, 3, applSteelMat, x0, yb, z0, group);
+    const rack = (y, deep) => {
+      const nz = Math.floor((deep - 40) / 40), nxr = Math.floor((iw - 40) / 40);
+      for (let k = 0; k <= nz; k++) makeBox(iw - 30, 2, 2, railMat, x0 + 15, y, z0 + 20 + k * ((deep - 40) / nz), group);
+      for (let k = 0; k <= nxr; k++) makeBox(2, 2, deep - 40, railMat, x0 + 15 + k * ((iw - 34) / nxr), y + 2, z0 + 20, group);
+      makeBox(iw - 30, 25, 2, railMat, x0 + 15, y, z0 + 20, group);
+      makeBox(iw - 30, 25, 2, railMat, x0 + 15, y, z0 + deep - 20, group);
+    };
+    rack(yb + 90, dpt - 40);
+    rack(yb + Math.round(ih * 0.55), dpt - 60);
+    [yb + 55, yb + Math.round(ih * 0.5)].forEach(y => { const arm = cyl(Math.min(120, iw / 2 - 30), 5, applDarkMat); arm.position.set(x0 + iw / 2, y, z0 + dpt / 2); group.add(arm); });
+    const pv = new THREE.Group();
+    pv.position.set(2, Legs_H + 2, Df);
+    const fc = makeBox(W - 4, H - 4, T, doorMat, 0, 0, 0, pv);
+    const liner = makeBox(W - 44, H - 84, 8, applSteelMat, 20, 40, -8, pv);
+    makeHandle(pv, 'h', (W - 4) / 2, (dwHandle === 'top') ? H - 64 : (H - 4) / 2, Math.min(300, W - 150));
+    group.add(pv);
+    pv.userData = { isOpen: false, targetAngle: 0, openAngle: 1.5, type: 'flap' };
+    [fc, liner].forEach(m => { m.userData = { parentPivot: pv }; group.userData.interactiveObjects.push(m); });
+
+  } else if (type === 'wallHood') {
+    const bodyH = 170, bw = W - 2 * T - 4;
+    makeBox(bw, bodyH, D - 60, applBodyMat, (W - bw) / 2, Legs_H + T, 30, group);
+    const duct = cyl(60, H - bodyH - 2 * T, applSteelMat);
+    duct.position.set(W / 2, Legs_H + T + bodyH + (H - bodyH - 2 * T) / 2, 95);
+    group.add(duct);
+    if (hood === 'telescopic') {
+      const hg = new THREE.Group();
+      hg.position.set(0, Legs_H, Df);
+      const fas = makeBox(W - 4, 58, T, applSteelMat, 2, 2, 0, hg);
+      const tray = makeBox(bw - 20, 6, 250, applDarkMat, (W - bw) / 2 + 10, 8, -250, hg);
+      group.add(hg);
+      hg.userData = { isOpen: false, targetZ: 0, type: 'drawer', openZ: 140, baseZ: Df };
+      [fas, tray].forEach(m => { m.userData = { parentPivot: hg }; group.userData.interactiveObjects.push(m); });
+      leafAuto(Legs_H + 62, H - 4 - 60, hy);
+    } else {
+      makeBox(W - 2 * T - 40, 4, D - 140, applDarkMat, T + 20, Legs_H - 4, 70, group);
+      for (let k = 0; k < 6; k++) makeBox(W - 2 * T - 60, 2, 3, applSteelMat, T + 30, Legs_H - 6, 90 + k * ((D - 200) / 5), group);
+      leafAuto(Legs_H + 2, H - 4, hy);
+    }
 
   } else if (type === 'wallBoiler') {
     const nF = boilerN(group.userData), fH = H - 4;

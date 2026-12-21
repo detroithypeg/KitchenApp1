@@ -28,6 +28,8 @@ const PRICE_DEFS = [
     ['drawer_quadro', 'Ящик: Hettich Quadro V6 скрытого монтажа (направляющие)', 'шт.', 2000],
     ['drawer_satellite', 'Ящик: Boyard Satellite шариковые с доводчиком', 'шт.', 900],
     ['grille', 'Вентиляционная решётка котла (на фасад)', 'шт.', 600],
+    ['hood_tel', 'Вытяжка телескопическая встраиваемая (условная цена)', 'шт.', 12000],
+    ['hood_flush', 'Вытяжка врезная полновстраиваемая (условная цена)', 'шт.', 10000],
     ['lift_default', 'Подъёмный механизм (условная цена)', 'шт.', 3000]
   ]],
   ['Столешница', [
@@ -72,7 +74,7 @@ function costHingeCount(h) { const H = Math.round(h) + 4; return H < 1000 ? 2 : 
 
 function costModule(u, P) {
   const W = u.W, H = u.H, D = u.D, T = u.T, L = u.Legs_H;
-  const r = { body: 0, front: 0, hdf: 0, edgeF: 0, edgeB: 0, hinges: 0, handles: 0, drawers: 0, legs: 0, lift: 0, liftN: 0, confirm: 0, glass: 0, prof: 0, grilles: 0, apron: 0, cuts: 0, drawerKey: DRAWER_PRICE[drawerSysId(u)] || 'drawer_boyard' };
+  const r = { body: 0, front: 0, hdf: 0, edgeF: 0, edgeB: 0, hinges: 0, handles: 0, drawers: 0, legs: 0, lift: 0, liftN: 0, confirm: 0, glass: 0, prof: 0, grilles: 0, apron: 0, cuts: 0, hoodT: 0, hoodF: 0, drawerKey: DRAWER_PRICE[drawerSysId(u)] || 'drawer_boyard' };
   const a = (w, h) => w * h / 1e6, mm = v => v / 1000;
   const up = (layerOf(u) === 'up');
   const body = (w, h) => { r.body += a(w, h); };
@@ -100,7 +102,13 @@ function costModule(u, P) {
   if (u.fp && u.fp !== 'none') { front(50, H - 4); front(50, L, false); }
 
   const t = geoType(u.type, u.W);
-  if (t === 'sink1') { door(W - 4, H - 4); }
+  if (t === 'dishwasher') { front(W - 4, H - 4); r.handles += 1; }
+  else if (t === 'sink1') { door(W - 4, H - 4); }
+  else if (t === 'wallHood') {
+    const dhh = (u.hood === 'flush') ? H - 4 : H - 66;
+    if (W <= 600) door(W - 4, dhh); else { const fw = (W - 6) / 2; door(fw, dhh); door(fw, dhh); }
+    if (u.hood === 'flush') r.hoodF = 1; else r.hoodT = 1;
+  }
   else if (t === 'wallBoiler') {
     const n = boilerN(u), fw = (n === 1) ? W - 4 : (W - 6) / 2, gm = u.grille || 'none';
     for (let k = 0; k < n; k++) { door(fw, H - 4); if (gm !== 'none' && (n === 1 || (u.grilleOn || 'both') === 'both' || (u.grilleOn === (k === 0 ? 'left' : 'right')))) r.grilles += 1; }
@@ -187,7 +195,7 @@ function costCalc(P, frontKey, mods, ctInfo, hingeKey, drawerKey, drawerName, hi
   const cutF = (frontKey.indexOf('front_panel') === 0);
   const ctOn = !!(ctInfo && ctInfo.area > 0);
   const w = 1 + P.waste / 100;
-  const tot = { body: 0, front: 0, hdf: 0, edgeF: 0, edgeB: 0, hinges: 0, handles: 0, drawers: 0, legs: 0, lift: 0, liftN: 0, confirm: 0, glass: 0, prof: 0, grilles: 0, apron: 0, cuts: 0 };
+  const tot = { body: 0, front: 0, hdf: 0, edgeF: 0, edgeB: 0, hinges: 0, handles: 0, drawers: 0, legs: 0, lift: 0, liftN: 0, confirm: 0, glass: 0, prof: 0, grilles: 0, apron: 0, cuts: 0, hoodT: 0, hoodF: 0 };
   const byKey = {};
   const perModule = [];
   mods.forEach(u => {
@@ -196,7 +204,7 @@ function costCalc(P, frontKey, mods, ctInfo, hingeKey, drawerKey, drawerName, hi
     if (r.drawers) byKey[r.drawerKey] = (byKey[r.drawerKey] || 0) + r.drawers;
     const sum = r.body * w * P.ldsp_body + r.front * w * P[frontKey] + r.hdf * w * P.hdf +
       r.body * P.cut_body + (cutF ? r.front * P.cut_front : 0) + r.hinges * P[hingeKey] + r.handles * P.handle +
-      r.drawers * (P[r.drawerKey] || P[drawerKey]) + r.grilles * P.grille + r.apron * P.apron_m2 + (ctOn ? r.cuts * P.ct_cut : 0) + r.legs * P.leg + r.confirm * P.confirm + r.lift + r.glass * P.glass_m2 + r.prof * P.alu_frame_m;
+      r.drawers * (P[r.drawerKey] || P[drawerKey]) + r.grilles * P.grille + r.hoodT * P.hood_tel + r.hoodF * P.hood_flush + r.apron * P.apron_m2 + (ctOn ? r.cuts * P.ct_cut : 0) + r.legs * P.leg + r.confirm * P.confirm + r.lift + r.glass * P.glass_m2 + r.prof * P.alu_frame_m;
     perModule.push({ u, sum });
   });
   const lines = [
@@ -217,6 +225,8 @@ function costCalc(P, frontKey, mods, ctInfo, hingeKey, drawerKey, drawerName, hi
     const sid = Object.keys(DRAWER_PRICE).find(x => DRAWER_PRICE[x] === k), sys = HARDWARE.drawer.find(x => x.id === sid);
     lines.push(['Фурнитура', 'Ящики: ' + (sys ? sys.brand + ' ' + sys.name : k), byKey[k], 'шт.', P[k]]);
   });
+  if (tot.hoodT) lines.push(['Фурнитура', 'Вытяжки телескопические встраиваемые', tot.hoodT, 'шт.', P.hood_tel]);
+  if (tot.hoodF) lines.push(['Фурнитура', 'Вытяжки врезные полновстраиваемые', tot.hoodF, 'шт.', P.hood_flush]);
   if (tot.grilles) lines.push(['Фурнитура', 'Вентиляционные решётки котла', tot.grilles, 'шт.', P.grille]);
   if (tot.apron) lines.push(['Столешница', 'Фартук 10 мм', tot.apron, 'м²', P.apron_m2]);
   if (ctOn && tot.cuts) lines.push(['Столешница', 'Вырезы под мойку и варочную', tot.cuts, 'шт.', P.ct_cut]);
@@ -235,7 +245,7 @@ function costCalc(P, frontKey, mods, ctInfo, hingeKey, drawerKey, drawerName, hi
 
 // ---- сбор данных со сцены ----
 const DRAWER_PRICE = { blum_antaro: 'drawer_antaro', hettich_atira: 'drawer_atira', boyard_hidden: 'drawer_boyard', hettich_quadro: 'drawer_quadro', boyard_satellite: 'drawer_satellite' };
-const COST_NAMES = { sink1: 'Тумба под мойку (1 фасад)', hob2: 'Тумба под варочную, 2 ящика', hob3: 'Тумба под варочную, 3 ящика', hobDoor: 'Тумба под варочную, распашная', wallBoiler: 'Навесной на столешнице (котёл)', door1: 'Тумба 1 дверь', door2: 'Тумба 2 двери', drawers2: 'Тумба 2 ящика', drawers3: 'Тумба 3 ящика', corner: 'Угловая тумба', bottle: 'Бутылочница', sink: 'Тумба под мойку', drawerDoor1: 'Тумба ящик + 1 дверь', drawerDoor2: 'Тумба ящик + 2 двери', oven: 'Тумба под духовку', open: 'Открытая секция', tower: 'Пенал: духовка + СВЧ', tallFridge: 'Пенал под холодильник', cargo: 'Пенал-карго', pantry: 'Пенал-кладовая', tallUtility: 'Пенал хозяйственный', tallDrawers: 'Пенал с ящиками', towerOven: 'Пенал под духовку', tallOpen: 'Пенал открытый', wall1: 'Навесной 1 дверь', wall2: 'Навесной 2 двери', wallLift: 'Навесной с подъёмником', wallFold: 'Навесной складной фасад', wallParallel: 'Навесной параллельный подъём', wallPull: 'Навесной выдвижной (iMove)', wallDry: 'Навесной с сушкой', wallGlass: 'Навесной витрина', wallOpen: 'Навесной открытый', mezz: 'Антресоль' };
+const COST_NAMES = { sink1: 'Тумба под мойку (1 фасад)', hob2: 'Тумба под варочную, 2 ящика', hob3: 'Тумба под варочную, 3 ящика', hobDoor: 'Тумба под варочную, распашная', wallBoiler: 'Навесной на столешнице (котёл)', wallHood: 'Навесной со встроенной вытяжкой', dishwasher: 'Посудомоечная машина (фасад)', door1: 'Тумба 1 дверь', door2: 'Тумба 2 двери', drawers2: 'Тумба 2 ящика', drawers3: 'Тумба 3 ящика', corner: 'Угловая тумба', bottle: 'Бутылочница', sink: 'Тумба под мойку', drawerDoor1: 'Тумба ящик + 1 дверь', drawerDoor2: 'Тумба ящик + 2 двери', oven: 'Тумба под духовку', open: 'Открытая секция', tower: 'Пенал: духовка + СВЧ', tallFridge: 'Пенал под холодильник', cargo: 'Пенал-карго', pantry: 'Пенал-кладовая', tallUtility: 'Пенал хозяйственный', tallDrawers: 'Пенал с ящиками', towerOven: 'Пенал под духовку', tallOpen: 'Пенал открытый', wall1: 'Навесной 1 дверь', wall2: 'Навесной 2 двери', wallLift: 'Навесной с подъёмником', wallFold: 'Навесной складной фасад', wallParallel: 'Навесной параллельный подъём', wallPull: 'Навесной выдвижной (iMove)', wallDry: 'Навесной с сушкой', wallGlass: 'Навесной витрина', wallOpen: 'Навесной открытый', mezz: 'Антресоль' };
 const COST_WALLS = { back: 'задняя стена', left: 'левая стена', right: 'правая стена' };
 const CT_NAMES = { post: 'Столешница постформинг', compact: 'Столешница компакт-плита', stone: 'Столешница искусственный камень', quartz: 'Столешница кварц' };
 
@@ -452,7 +462,7 @@ function mdfBuild() {
 
 
 // ===== Проекты: сохранение и загрузка =====
-const PROJ_KEYS = ['glass', 'frame', 'type', 'W', 'H', 'D', 'T', 'Legs_H', 'side', 'wall', 's', 'fp', 'upper', 'upperHandle', 'lift', 'liftH', 'liftMech', 'liftOpen', 'shelves', 'shelfGap', 'shelfStep', 'mountY', 'apron', 'handle', 'fpW', 'inner', 'ds', 'nl', 'dh', 'dhk', 'bt', 'satDepth', 'facades', 'grille', 'grilleOn'];
+const PROJ_KEYS = ['glass', 'frame', 'type', 'W', 'H', 'D', 'T', 'Legs_H', 'side', 'wall', 's', 'fp', 'upper', 'upperHandle', 'lift', 'liftH', 'liftMech', 'liftOpen', 'shelves', 'shelfGap', 'shelfStep', 'mountY', 'apron', 'handle', 'fpW', 'inner', 'ds', 'nl', 'dh', 'dhk', 'bt', 'satDepth', 'facades', 'grille', 'grilleOn', 'hood', 'dwHandle'];
 const PROJ_STORE = 'kitchenProjects_v1', PROJ_AUTO = 'kitchenAutosave_v1';
 let projFrontType = 'МДФ Пленка';
 const projSurf = { door: { color: 0xc49a62, decor: null }, body: { color: 0xf1f2f6, decor: null }, hdf: { color: 0xc9b79a, decor: null } };

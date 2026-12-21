@@ -159,6 +159,7 @@ body.cat-open #module-panel{left:376px}
       <div class="catalog-grid">
         <button class="catalog-btn" onclick="addModule('oven', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="30" x2="30" y2="30"/><rect x="6" y="8" width="20" height="18" rx="1"/><line x1="9" y1="11" x2="23" y2="11" stroke-width="1.5"/><line x1="11" y1="34" x2="21" y2="34" stroke-width="1.5"/></svg><div class="btn-text"><span class="btn-title">Под духовку</span><span class="btn-sub">600 мм, ящик + ниша 600</span></div></button>
         <button class="catalog-btn" onclick="addModule('open', 300)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="14" x2="30" y2="14"/><line x1="2" y1="26" x2="30" y2="26"/></svg><div class="btn-text"><span class="btn-title">Открытая секция</span><span class="btn-sub">150–600 мм, 2 полки</span></div></button>
+        <button class="catalog-btn" onclick="addModule('dishwasher', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="8" y1="19" x2="24" y2="19"/><rect x="6" y="6" width="20" height="9" rx="1"/></svg><div class="btn-text"><span class="btn-title">Посудомоечная машина</span><span class="btn-sub">450 или 600 мм, открывание на себя</span></div></button>
       </div>
     </div></details>
   </div>
@@ -192,6 +193,7 @@ body.cat-open #module-panel{left:376px}
         <button class="catalog-btn" onclick="addModule('wallGlass', 800)"><svg viewBox="0 0 32 40"><rect x="2" y="8" width="28" height="24" rx="2"/><rect x="5" y="11" width="10" height="18" opacity=".5"/><rect x="17" y="11" width="10" height="18" opacity=".5"/></svg><div class="btn-text"><span class="btn-title">Витрина со стеклом</span><span class="btn-sub">300–1000 мм</span></div></button>
         <button class="catalog-btn" onclick="addModule('wallOpen', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="8" width="28" height="24" rx="2"/><line x1="2" y1="16" x2="30" y2="16"/><line x1="2" y1="24" x2="30" y2="24"/></svg><div class="btn-text"><span class="btn-title">Открытый</span><span class="btn-sub">150–1200 мм, 2 полки</span></div></button>
         <button class="catalog-btn" onclick="addModule('wallBoiler', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="4" width="28" height="30" rx="2"/><line x1="2" y1="38" x2="30" y2="38"/><line x1="6" y1="28" x2="26" y2="28"/><line x1="6" y1="31" x2="26" y2="31"/></svg><div class="btn-text"><span class="btn-title">Шкаф на столешнице (котёл)</span><span class="btn-sub">300–800 мм, решётка, до 580 мм глубиной</span></div></button>
+        <button class="catalog-btn" onclick="addModule('wallHood', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="6" width="28" height="26" rx="2"/><line x1="4" y1="30" x2="28" y2="30"/><circle cx="16" cy="18" r="4"/></svg><div class="btn-text"><span class="btn-title">Шкаф со встроенной вытяжкой</span><span class="btn-sub">500–900 мм, телескопическая или врезная</span></div></button>
       </div>
     </div></details>
   </div>
@@ -303,6 +305,17 @@ body.cat-open #module-panel{left:376px}
     <div class="control-group"><label>Ручка модуля</label><select id="mod-handle" onchange="setModHandle(this.value)"></select></div>
 
     <div id="depth-row" class="control-group" style="display:none;"><label>Глубина шкафа: <span id="val-mod-d">320</span> мм (до 580)</label><input type="range" id="input-mod-d" min="200" max="580" step="10" value="320" oninput="$('val-mod-d').innerText=this.value" onchange="setModDepth(this.value)"></div>
+
+    <div id="dw-box" class="control-group" style="display:none;">
+      <label>Ручка посудомоечной машины</label>
+      <select id="dw-handle" onchange="setDwHandle(this.value)"><option value="middle">Горизонтальная, по середине фасада</option><option value="top">Горизонтальная, сверху</option></select>
+    </div>
+
+    <div id="hood-box" class="control-group" style="display:none;">
+      <label>Тип вытяжки</label>
+      <select id="hood-type" onchange="setHood(this.value)"><option value="telescopic">Телескопическая (выдвижная панель)</option><option value="flush">Врезная (полновстраиваемая)</option></select>
+      <div style="font-size:12px;color:var(--ink2);margin-top:6px;">Рекомендуемое расстояние от столешницы до низа вытяжки 650–750 мм. Корпус внутри шкафа высотой около 170 мм, шкаф глубиной от 300 мм.</div>
+    </div>
 
     <div id="boiler-box" class="control-group" style="display:none;">
       <label>Количество фасадов</label>

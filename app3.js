@@ -1,5 +1,5 @@
 // ===== app3.js: столешницы с текстурами =====
-const CT_BASE = ['door1', 'door2', 'drawers2', 'drawers3', 'corner', 'bottle', 'sink', 'sink1', 'drawerDoor1', 'drawerDoor2', 'oven', 'open', 'hob2', 'hob3', 'hobDoor'];
+const CT_BASE = ['door1', 'door2', 'drawers2', 'drawers3', 'corner', 'bottle', 'sink', 'sink1', 'drawerDoor1', 'drawerDoor2', 'oven', 'open', 'dishwasher', 'hob2', 'hob3', 'hobDoor'];
 const SINK = { w: 450, d: 450, cutPad: 40, front: 90 };
 const HOB = { w: 590, d: 520, cutW: 560, cutD: 490, front: 50 };
 
@@ -181,7 +181,7 @@ function ctLayout() {
     r.mods.forEach(m => {
       const u = m.userData, a0 = u.s + fpOffset(u), a1 = a0 + u.W, k = topOf(u);
       const xs = toX(a0, a1), cx = (xs[0] + xs[1]) / 2;
-      if (u.apron) r.aprons.push({ x0: xs[0], x1: xs[1], mod: u });
+      if (u.apron) { const fx = toX(u.s, u.s + footW(u)); r.aprons.push({ x0: Math.min(fx[0], fx[1]), x1: Math.max(fx[0], fx[1]), mod: u }); }
       if (k === 'sink') {
         const ow = Math.min(SINK.w, u.W - 20), cw = ow - SINK.cutPad, cd = SINK.d - SINK.cutPad;
         const zc = frontDepth(u) + CT.overhang - SINK.front - SINK.d / 2;
