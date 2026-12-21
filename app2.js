@@ -576,7 +576,7 @@ function pickWall(pt, cur) {
 }
 
 window.addEventListener('pointerdown', (e) => {
-  if (e.target.closest('.sidebar-left') || e.target.closest('.sidebar-right') || e.target.closest('button') || e.target.closest('#lift-card') || e.target.closest('#module-panel') || e.target.closest('#fab-group') || e.target.closest('#cost-modal') || e.target.closest('#cut-modal') || e.target.closest('#proj-modal')) return;
+  if (e.target.closest('.sidebar-left') || e.target.closest('.sidebar-right') || e.target.closest('button') || e.target.closest('#lift-card') || e.target.closest('#module-panel') || e.target.closest('input, select, label, textarea, summary') || e.target.closest('#fab-group') || e.target.closest('#cost-modal') || e.target.closest('#cut-modal') || e.target.closest('#proj-modal')) return;
   setRay(e);
   const p = pickModule();
 
@@ -1054,7 +1054,12 @@ function fillExtraSelects() {
 }
 function setModHandle(v) { modUpdate(u => { u.handle = v || null; }); }
 function setFpw(v) { modUpdate(u => { u.fpW = parseInt(v); }); }
-function setApron(on) { modUpdate(u => { u.apron = !!on; }); }
+function setApron(on) {
+  const m = selectedModule;
+  if (!m) return;
+  m.userData.apron = !!on;
+  updateExtraUI(m);
+}
 function setInner(on) { modUpdate(u => { u.inner = !!on; }); }
 function setModDepth(v) { modUpdate(u => { u.D = parseInt(v); }); }
 function setBoilerN(n) { modUpdate(u => { u.facades = n; }); }
