@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>Конструктор кухонь</title>
+<title>Конструктор кухонь v8.12</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#d35400">
 <link rel="icon" href="icon-192.png">
@@ -195,6 +195,7 @@ body.cat-open #module-panel{left:376px}
         <button class="catalog-btn" onclick="addModule('wallBoiler', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="4" width="28" height="30" rx="2"/><line x1="2" y1="38" x2="30" y2="38"/><line x1="6" y1="28" x2="26" y2="28"/><line x1="6" y1="31" x2="26" y2="31"/></svg><div class="btn-text"><span class="btn-title">Шкаф на столешнице (котёл)</span><span class="btn-sub">300–800 мм, решётка, до 580 мм глубиной</span></div></button>
         <button class="catalog-btn" onclick="addModule('wallHood', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="6" width="28" height="26" rx="2"/><line x1="4" y1="30" x2="28" y2="30"/><circle cx="16" cy="18" r="4"/></svg><div class="btn-text"><span class="btn-title">Шкаф со встроенной вытяжкой</span><span class="btn-sub">500–900 мм, телескопическая или врезная</span></div></button>
         <button class="catalog-btn" onclick="addModule('wallCorner', 670, 'left')"><svg viewBox="0 0 32 40"><rect x="2" y="8" width="28" height="24" rx="2"/><rect x="2" y="8" width="12" height="24" rx="1"/><circle cx="26" cy="24" r="1.5" fill="#e8610a"/></svg><div class="btn-text"><span class="btn-title">Верхний угловой</span><span class="btn-sub">от 670 мм: вставка 370 + распашная дверь</span></div></button>
+        <button class="catalog-btn" onclick="addModule('wallCorner2', 900, 'left')"><svg viewBox="0 0 32 40"><rect x="2" y="8" width="28" height="24" rx="2"/><rect x="2" y="8" width="9" height="24" rx="1"/><line x1="21" y1="8" x2="21" y2="32"/><circle cx="19" cy="22" r="1.3" fill="#e8610a"/><circle cx="23" cy="22" r="1.3" fill="#e8610a"/></svg><div class="btn-text"><span class="btn-title">Верхний угловой, 2 двери</span><span class="btn-sub">900–1200 мм: вставка 370 + две распашные двери</span></div></button>
       </div>
     </div></details>
   </div>
@@ -462,10 +463,10 @@ window.addEventListener('error', function (e) {
   b.textContent += (e.message || 'ошибка') + ' [' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ']\n';
 });
 </script>
-<script src="app1.js"></script>
-<script src="app2.js"></script>
-<script src="app3.js"></script>
-<script src="app4.js"></script>
+<script src="app1.js?v=8.12"></script>
+<script src="app2.js?v=8.12"></script>
+<script src="app3.js?v=8.12"></script>
+<script src="app4.js?v=8.12"></script>
 <script>
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>

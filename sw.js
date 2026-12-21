@@ -1,4 +1,4 @@
-const CACHE = 'kitchen-v17';
+const CACHE = 'kitchen-v20';
 const CORE = ['./', 'index.html', 'app1.js', 'app2.js', 'app3.js', 'app4.js', 'manifest.json',
   'icon-192.png', 'icon-512.png', 'textures/decors.js', 'textures/mdf_decors.js', 'textures/mdf_agt.js', 'textures/countertops/decors.js', 'models/handles/handles.js'];
 
@@ -31,7 +31,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: 'no-cache' })
       .then(res => {
         if (res && (res.ok || res.type === 'opaque')) {
           const copy = res.clone();
@@ -39,6 +39,6 @@ self.addEventListener('fetch', e => {
         }
         return res;
       })
-      .catch(() => caches.match(e.request))
+      .catch(() => caches.match(e.request, { ignoreSearch: true }))
   );
 });
