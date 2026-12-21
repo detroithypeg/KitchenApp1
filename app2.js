@@ -1034,9 +1034,10 @@ function buildWall(type, W, H, D, posX, Y, motion, info) {
       });
     }
     if (ri === 0) modules.forEach(m => { const u = m.userData; if (u.apron && isCorner(u.type) && u.wall === 'back') script += `// Фартук 10 мм на боковой стене у углового модуля (сторона ${u.side}): глубина ${Math.round(frontDepth(u) + CT.overhang)}, высота ${CT.apronH}\n`; });
-    r.aprons.forEach(a => {
-      if (r.wall === 'back') script += `var apr = AddFrontPanel(${Math.round(r.start + a.x0)}, ${Math.round(r.baseY + (CT.on ? ctTopT() : 0))}, ${Math.round(r.start + a.x1)}, ${Math.round(r.baseY + (CT.on ? ctTopT() : 0) + CT.apronH)}, 10);\napr.Name = \"Фартук 10 мм, высота ${CT.apronH}\";\n`;
-      else script += `// Фартук на стене ${r.wall}: ширина ${Math.round(a.x1 - a.x0)}, высота ${CT.apronH}, толщина 10\n`;
+    ctApronSegments(r, CT.on ? ctTopT() : 0).forEach(a => {
+      const yA = Math.round(r.baseY + (CT.on ? ctTopT() : 0));
+      if (r.wall === 'back') script += `var apr = AddFrontPanel(${Math.round(r.start + a.x0)}, ${yA}, ${Math.round(r.start + a.x1)}, ${yA + Math.round(a.h)}, 10);\napr.Name = \"Фартук 10 мм, высота ${Math.round(a.h)}\";\n`;
+      else script += `// Фартук на стене ${r.wall}: ширина ${Math.round(a.x1 - a.x0)}, высота ${Math.round(a.h)}, толщина 10\n`;
     });
   });
   script += `\nAction.Commit();\n`;
@@ -1092,6 +1093,7 @@ function setBoilerGrille(v) { modUpdate(u => { u.grille = v; }); }
 function setBoilerGrilleOn(v) { modUpdate(u => { u.grilleOn = v; }); }
 function setApronGlobal() {
   CT.apronSame = $('apron-same').checked;
+  CT.apronMode = $('apron-mode').value;
   CT.apronColor = $('apron-color').value;
   CT.apronH = Math.max(100, Math.min(1500, parseInt($('apron-h').value) || 600));
   apronMat.color.set(CT.apronColor);
@@ -1128,7 +1130,7 @@ function updateExtraUI(mod) {
   $('apron-row').style.display = canApron ? 'block' : 'none';
   $('apron-check').checked = !!u.apron;
   $('apron-set').style.display = (canApron && u.apron) ? 'block' : 'none';
-  if (hasCT) { $('apron-same').checked = CT.apronSame; $('apron-color').value = CT.apronColor; $('apron-color').disabled = CT.apronSame; $('apron-h').value = CT.apronH; }
+  if (hasCT) { $('apron-mode').value = CT.apronMode || 'upper'; $('apron-same').checked = CT.apronSame; $('apron-color').value = CT.apronColor; $('apron-color').disabled = CT.apronSame; $('apron-h').value = CT.apronH; }
   const gt = geoType(type, u.W);
   $('inner-row').style.display = (gt === 'drawers2') ? 'block' : 'none';
   $('inner-check').checked = !!u.inner;

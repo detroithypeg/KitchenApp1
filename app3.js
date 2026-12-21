@@ -44,7 +44,7 @@ const CT_TYPES = {
   }
 };
 
-const CT = { on: true, type: 'post', thick: 38, decor: 0, overhang: 20, splash: false, texScale: 800, custom: null, apronSame: true, apronColor: '#d8d8d4', apronH: 600 };
+const CT = { on: true, type: 'post', thick: 38, decor: 0, overhang: 20, splash: false, texScale: 800, custom: null, apronSame: true, apronColor: '#d8d8d4', apronH: 600, apronMode: 'upper' };
 const apronMat = new THREE.MeshStandardMaterial({ color: 0xd8d8d4, roughness: 0.45 });
 const ctMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
 const ctCoreMat = new THREE.MeshStandardMaterial({ color: 0x151617, roughness: 0.7 });
@@ -176,8 +176,14 @@ function ctLayout() {
   });
   runs.forEach(r => {
     const L = r.end - r.start;
-    r.cuts = []; r.aprons = [];
+    r.cuts = []; r.aprons = []; r.uppers = [];
     const toX = (a0, a1) => (r.wall === 'left') ? [r.end - a1, r.end - a0] : [a0 - r.start, a1 - r.start];
+    modules.forEach(m => {
+      const u = m.userData;
+      if (u.wall !== r.wall || layerOf(u) !== 'up' || u.type === 'mezz' || u.type === 'wallBoiler') return;
+      const xs = toX(u.s, u.s + footW(u));
+      r.uppers.push({ x0: Math.min(xs[0], xs[1]), x1: Math.max(xs[0], xs[1]), bottom: mountYOf(u) });
+    });
     r.mods.forEach(m => {
       const u = m.userData, a0 = u.s + fpOffset(u), a1 = a0 + u.W, k = topOf(u);
       const xs = toX(a0, a1), cx = (xs[0] + xs[1]) / 2;
@@ -288,13 +294,30 @@ function ctMakeRun(depth, L, cuts) {
   return holder;
 }
 
-function ctMakeApron(aprons, tOff) {
+function ctApronSegments(r, tOff) {
+  const out = [], top = r.baseY + tOff, upper = (CT.apronMode || 'upper') === 'upper';
+  r.aprons.forEach(a => {
+    if (!upper) { out.push({ x0: a.x0, x1: a.x1, h: CT.apronH }); return; }
+    const cuts = [a.x0, a.x1];
+    r.uppers.forEach(p => { if (p.x1 > a.x0 + 0.5 && p.x0 < a.x1 - 0.5) cuts.push(Math.max(a.x0, p.x0), Math.min(a.x1, p.x1)); });
+    cuts.sort((x, y) => x - y);
+    for (let i = 0; i < cuts.length - 1; i++) {
+      const x0 = cuts[i], x1 = cuts[i + 1];
+      if (x1 - x0 < 0.5) continue;
+      const mid = (x0 + x1) / 2, p = r.uppers.find(q => mid >= q.x0 && mid <= q.x1);
+      out.push({ x0, x1, h: p ? Math.max(10, p.bottom - top) : CT.apronH });
+    }
+  });
+  return out;
+}
+
+function ctMakeApron(r, tOff) {
   const holder = new THREE.Group();
   const mat = CT.apronSame ? ctMat : apronMat;
-  aprons.forEach(a => {
+  ctApronSegments(r, tOff).forEach(a => {
     const w = a.x1 - a.x0;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, CT.apronH, 10), mat);
-    m.position.set((a.x0 + a.x1) / 2, tOff + CT.apronH / 2, 5);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, a.h, 10), mat);
+    m.position.set((a.x0 + a.x1) / 2, tOff + a.h / 2, 5);
     m.castShadow = true; m.receiveShadow = true; m.raycast = () => {};
     holder.add(m);
   });
@@ -341,7 +364,7 @@ function ctRebuild() {
       topH = Math.max(topH, r.baseY + ctTopT());
     }
     if (r.aprons.length) {
-      const ap = ctMakeApron(r.aprons, CT.on ? ctTopT() : 0);
+      const ap = ctMakeApron(r, CT.on ? ctTopT() : 0);
       ctPlace(ap, r);
       ctGroup.add(ap);
     }
@@ -358,8 +381,8 @@ function ctRebuild() {
 let ctLastSig = '', ctLastBuild = 0;
 function ctSignature() {
   return JSON.stringify([CT.on, CT.type, CT.thick, CT.overhang, CT.splash, wallLength, roomDepth,
-    CT.apronSame, CT.apronColor, CT.apronH,
-    modules.map(m => { const u = m.userData; return [u.type, u.wall, u.s, u.W, u.fp, u.fpW, u.D, u.T, u.H, u.Legs_H, u.apron, u.side]; })]);
+    CT.apronSame, CT.apronColor, CT.apronH, CT.apronMode,
+    modules.map(m => { const u = m.userData; return [u.type, u.wall, u.s, u.W, u.fp, u.fpW, u.D, u.T, u.H, u.Legs_H, u.apron, u.side, u.mountY]; })]);
 }
 function ctLoop() {
   requestAnimationFrame(ctLoop);
