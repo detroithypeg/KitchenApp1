@@ -1,5 +1,7 @@
 // ===== app3.js: столешницы с текстурами =====
-const CT_BASE = ['door1', 'door2', 'drawers2', 'drawers3', 'corner', 'sink', 'sink1', 'drawerDoor1', 'drawerDoor2', 'oven', 'open', 'bottle', 'hob'];
+const CT_BASE = ['door1', 'door2', 'drawers2', 'drawers3', 'corner', 'bottle', 'sink', 'sink1', 'drawerDoor1', 'drawerDoor2', 'oven', 'open', 'hob2', 'hob3', 'hobDoor'];
+const SINK = { w: 450, d: 450, cutPad: 40, front: 90 };
+const HOB = { w: 590, d: 520, cutW: 560, cutD: 490, front: 50 };
 
 const CT_TYPES = {
   post: {
@@ -42,7 +44,8 @@ const CT_TYPES = {
   }
 };
 
-const CT = { on: true, type: 'post', thick: 38, decor: 0, overhang: 20, splash: false, texScale: 800, custom: null };
+const CT = { on: true, type: 'post', thick: 38, decor: 0, overhang: 20, splash: false, texScale: 800, custom: null, apronSame: true, apronColor: '#d8d8d4', apronH: 600 };
+const apronMat = new THREE.MeshStandardMaterial({ color: 0xd8d8d4, roughness: 0.45 });
 const ctMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
 const ctCoreMat = new THREE.MeshStandardMaterial({ color: 0x151617, roughness: 0.7 });
 const ctGroup = new THREE.Group();
@@ -155,7 +158,7 @@ function ctComputeRuns() {
 function ctLayout() {
   const runs = ctComputeRuns();
   runs.forEach(r => {
-    r.depth = Math.max(...r.mods.map(m => modGap(m.userData) + m.userData.D + m.userData.T)) + CT.overhang;
+    r.depth = Math.max(...r.mods.map(m => frontDepth(m.userData))) + CT.overhang;
     r.baseY = Math.max(...r.mods.map(m => m.userData.Legs_H + m.userData.H));
   });
   runs.forEach(r => {
@@ -170,6 +173,26 @@ function ctLayout() {
       } else if (r.start <= 100) r.start = 0;
       if (roomDepth - r.end <= 100) r.end = roomDepth;
     }
+  });
+  runs.forEach(r => {
+    const L = r.end - r.start;
+    r.cuts = []; r.aprons = [];
+    const toX = (a0, a1) => (r.wall === 'left') ? [r.end - a1, r.end - a0] : [a0 - r.start, a1 - r.start];
+    r.mods.forEach(m => {
+      const u = m.userData, a0 = u.s + fpOffset(u), a1 = a0 + u.W, k = topOf(u);
+      const xs = toX(a0, a1), cx = (xs[0] + xs[1]) / 2;
+      if (u.apron) r.aprons.push({ x0: xs[0], x1: xs[1], mod: u });
+      if (k === 'sink') {
+        const ow = Math.min(SINK.w, u.W - 20), cw = ow - SINK.cutPad, cd = SINK.d - SINK.cutPad;
+        const zc = r.depth - SINK.front - SINK.d / 2;
+        r.cuts.push({ kind: 'sink', mod: u, x0: cx - cw / 2, x1: cx + cw / 2, z0: zc - cd / 2, z1: zc + cd / 2, ow, od: SINK.d, zc, cx, cw, cd });
+      } else if (k === 'hob') {
+        const cw = Math.min(HOB.cutW, u.W - 20), ow = Math.min(HOB.w, u.W - 10);
+        const zc = r.depth - HOB.front - HOB.d / 2;
+        r.cuts.push({ kind: 'hob', mod: u, x0: cx - cw / 2, x1: cx + cw / 2, z0: zc - HOB.cutD / 2, z1: zc + HOB.cutD / 2, ow, od: HOB.d, zc, cx, cw, cd: HOB.cutD });
+      }
+    });
+    r.cuts.sort((p, q) => p.x0 - q.x0);
   });
   return runs;
 }
@@ -195,14 +218,62 @@ function ctShape(depth, t) {
   return s;
 }
 
-function ctMakeRun(depth, L) {
-  const t = ctTopT();
-  const geo = new THREE.ExtrudeGeometry(ctShape(depth, t), { depth: L, bevelEnabled: false, curveSegments: 5 });
+function ctSlab(depthP, x0, x1, zOff, t) {
+  const L = x1 - x0;
+  if (L < 0.5 || depthP < 0.5) return null;
+  const geo = new THREE.ExtrudeGeometry(ctShape(depthP, t), { depth: L, bevelEnabled: false, curveSegments: 5 });
   geo.rotateY(-Math.PI / 2);
   const mesh = new THREE.Mesh(geo, ctMat);
-  mesh.position.x = L;
+  mesh.position.set(x1, 0, zOff);
+  return mesh;
+}
+
+function ctAppliance(holder, c, t) {
+  const b = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); holder.add(m); return m; };
+  if (c.kind === 'sink') {
+    b(c.ow, 14, c.od, applSteelMat, c.cx, t + 7, c.zc);
+    const bw = c.cw, bd = c.cd, bh = 170;
+    b(bw, 3, bd, applSteelMat, c.cx, t - bh, c.zc);
+    b(bw, bh, 3, applSteelMat, c.cx, t - bh / 2, c.zc - bd / 2);
+    b(bw, bh, 3, applSteelMat, c.cx, t - bh / 2, c.zc + bd / 2);
+    b(3, bh, bd, applSteelMat, c.cx - bw / 2, t - bh / 2, c.zc);
+    b(3, bh, bd, applSteelMat, c.cx + bw / 2, t - bh / 2, c.zc);
+    const zb = c.zc - c.od / 2 - 25;
+    const base = cyl(18, 20, applSteelMat); base.position.set(c.cx, t + 10, zb); holder.add(base);
+    const post = cyl(10, 240, applSteelMat); post.position.set(c.cx, t + 130, zb); holder.add(post);
+    const spout = cyl(9, 170, applSteelMat); spout.rotation.x = Math.PI / 2; spout.position.set(c.cx, t + 250, zb + 85); holder.add(spout);
+  } else {
+    b(c.ow, 6, c.od, applDarkMat, c.cx, t + 3, c.zc);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz], i) => {
+      const r = (i === 1 || i === 2) ? 80 : 65;
+      const d = cyl(r, 1, applSteelMat); d.position.set(c.cx + sx * c.ow * 0.22, t + 6.6, c.zc + sz * c.od * 0.22); holder.add(d);
+    });
+  }
+}
+
+function ctMakeRun(depth, L, cuts) {
+  const t = ctTopT();
   const holder = new THREE.Group();
-  holder.add(mesh);
+  const add = m => { if (m) holder.add(m); };
+  if (!cuts || !cuts.length) {
+    add(ctSlab(depth, 0, L, 0, t));
+  } else {
+    let xs = 0;
+    cuts.forEach(c => {
+      const x0 = Math.max(xs, c.x0), x1 = Math.min(L, c.x1);
+      if (x1 - x0 < 1) return;
+      add(ctSlab(depth, xs, x0, 0, t));
+      add(ctSlab(depth - c.z1, x0, x1, c.z1, t));
+      if (c.z0 > 0.5) {
+        const bk = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, t, c.z0), ctMat);
+        bk.position.set((x0 + x1) / 2, t / 2, c.z0 / 2);
+        holder.add(bk);
+      }
+      xs = x1;
+    });
+    add(ctSlab(depth, xs, L, 0, t));
+    cuts.forEach(c => ctAppliance(holder, c, t));
+  }
   if (CT.type === 'compact') {
     const strip = new THREE.Mesh(new THREE.BoxGeometry(L, t, 1.5), ctCoreMat);
     strip.position.set(L / 2, t / 2, depth + 0.75);
@@ -217,30 +288,50 @@ function ctMakeRun(depth, L) {
   return holder;
 }
 
+function ctMakeApron(aprons, tOff) {
+  const holder = new THREE.Group();
+  const mat = CT.apronSame ? ctMat : apronMat;
+  aprons.forEach(a => {
+    const w = a.x1 - a.x0;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, CT.apronH, 10), mat);
+    m.position.set((a.x0 + a.x1) / 2, tOff + CT.apronH / 2, 5);
+    m.castShadow = true; m.receiveShadow = true; m.raycast = () => {};
+    holder.add(m);
+  });
+  return holder;
+}
+
+function ctPlace(holder, r) {
+  if (r.wall === 'left') { holder.rotation.y = Math.PI / 2; holder.position.set(0, r.baseY, r.end); }
+  else if (r.wall === 'right') { holder.rotation.y = -Math.PI / 2; holder.position.set(wallLength, r.baseY, r.start); }
+  else holder.position.set(r.start, r.baseY, 0);
+}
 function ctRebuild() {
   while (ctGroup.children.length) {
     const g = ctGroup.children[0];
     g.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     ctGroup.remove(g);
   }
-  let total = 0, area = 0, topH = 0, count = 0;
-  if (CT.on) {
-    ctLayout().forEach(r => {
-      const L = r.end - r.start;
-      if (L < 20) return;
-      const holder = ctMakeRun(r.depth, L);
-      if (r.wall === 'left') { holder.rotation.y = Math.PI / 2; holder.position.set(0, r.baseY, r.start + L); }
-      else if (r.wall === 'right') { holder.rotation.y = -Math.PI / 2; holder.position.set(wallLength, r.baseY, r.start); }
-      else holder.position.set(r.start, r.baseY, 0);
+  let total = 0, area = 0, topH = 0, count = 0, cutN = 0;
+  ctLayout().forEach(r => {
+    const L = r.end - r.start;
+    if (CT.on && L >= 20) {
+      const holder = ctMakeRun(r.depth, L, r.cuts);
+      ctPlace(holder, r);
       ctGroup.add(holder);
-      total += L; area += L * r.depth / 1e6; count++;
+      total += L; area += L * r.depth / 1e6; count++; cutN += r.cuts.length;
       topH = Math.max(topH, r.baseY + ctTopT());
-    });
-  }
+    }
+    if (r.aprons.length) {
+      const ap = ctMakeApron(r.aprons, CT.on ? ctTopT() : 0);
+      ctPlace(ap, r);
+      ctGroup.add(ap);
+    }
+  });
   const info = document.getElementById('ct-info');
   if (info) {
     info.textContent = (CT.on && count)
-      ? 'Секций: ' + count + ', длина ' + Math.round(total) + ' мм, площадь ≈ ' + area.toFixed(2) + ' м², верх от пола ' + Math.round(topH) + ' мм'
+      ? 'Секций: ' + count + ', длина ' + Math.round(total) + ' мм, площадь ≈ ' + area.toFixed(2) + ' м², верх от пола ' + Math.round(topH) + ' мм' + (cutN ? ', вырезов: ' + cutN : '')
       : (CT.on ? 'Нет подходящих тумб' : '');
   }
 }
@@ -248,7 +339,8 @@ function ctRebuild() {
 let ctLastSig = '', ctLastBuild = 0;
 function ctSignature() {
   return JSON.stringify([CT.on, CT.type, CT.thick, CT.overhang, CT.splash, wallLength, roomDepth,
-    modules.map(m => { const u = m.userData; return [u.type, u.wall, u.s, u.W, u.fp, u.D, u.T, u.H, u.Legs_H]; })]);
+    CT.apronSame, CT.apronColor, CT.apronH,
+    modules.map(m => { const u = m.userData; return [u.type, u.wall, u.s, u.W, u.fp, u.fpW, u.D, u.T, u.H, u.Legs_H, u.apron]; })]);
 }
 function ctLoop() {
   requestAnimationFrame(ctLoop);

@@ -16,14 +16,14 @@ function addModule(type, defaultW, side) {
   });
   if (nextX + defaultW > wallLength) nextX = 0;
   const group = new THREE.Group();
-  const UPCFG = { wall1: { D: 320, H: 720, Y: 1400 }, wall2: { D: 320, H: 720, Y: 1400 }, wallLift: { D: 320, H: 720, Y: 1400 }, mezz: { D: 560, H: 400, Y: 2100 } };
+  const UPCFG = { wall1: { D: 320, H: 720, Y: 1400 }, wall2: { D: 320, H: 720, Y: 1400 }, wallLift: { D: 320, H: 720, Y: 1400 }, wallFold: { D: 320, H: 720, Y: 1400 }, wallParallel: { D: 320, H: 480, Y: 1400 }, wallPull: { D: 320, H: 720, Y: 1400 }, wallDry: { D: 350, H: 720, Y: 1400 }, wallGlass: { D: 320, H: 720, Y: 1400 }, wallOpen: { D: 320, H: 720, Y: 1400 }, mezz: { D: 560, H: 400, Y: 2100 } };
   const c = UPCFG[type];
-  Object.assign(group.userData, { side: side || 'left', wall: 'back', s: nextX, fp: 'none', mountY: c ? Math.min(c.Y, roomHeight - c.H) : 0 });
+  Object.assign(group.userData, { side: side || 'left', wall: 'back', s: nextX, fp: 'none', liftMech: ({ wallFold: 'blum_hf', wallParallel: 'blum_hl' })[type] || 'none', mountY: c ? Math.min(c.Y, roomHeight - c.H) : 0 });
   if (c) {
     buildModuleGeometry(group, type, defaultW, c.H, c.D, 16, 0);
   } else {
-    const depth = (type === 'tower') ? 560 : (type === 'corner' ? 564 : 500);
-    buildModuleGeometry(group, type, defaultW, type === 'tower' ? 2100 : 760, depth);
+    const depth = (isTall(type) || type === 'oven') ? 560 : (isCorner(type) ? 564 : 500);
+    buildModuleGeometry(group, type, defaultW, type === 'tower' ? 2100 : (isTall(type) ? Math.min(2100, roomHeight - 150) : 760), depth);
   }
   placeModule(group);
   scene.add(group);
@@ -38,8 +38,55 @@ function showCat(c) {
   });
 }
 
+function fillGlassUI() {
+  const gt = document.getElementById('glass-type'), gf = document.getElementById('glass-frame');
+  if (!gt || !gf || gt.options.length) return;
+  GLASS_TYPES.forEach(g => { const o = document.createElement('option'); o.value = g.id; o.textContent = g.name; gt.appendChild(o); });
+  ARISTO_FRAMES.forEach(f => { const o = document.createElement('option'); o.value = f.id; o.textContent = f.name; gf.appendChild(o); });
+}
+fillGlassUI();
+function rebuildSel() {
+  const m = selectedModule; if (!m) return;
+  const u = m.userData;
+  buildModuleGeometry(m, u.type, u.W, u.H, u.D, u.T, u.Legs_H);
+  placeModule(m);
+  selectModule(m);
+}
+function setGlass(id) { if (!selectedModule || selectedModule.userData.type !== 'wallGlass') return; selectedModule.userData.glass = id; rebuildSel(); }
+function setGlassFrame(id) { if (!selectedModule || selectedModule.userData.type !== 'wallGlass') return; selectedModule.userData.frame = id; rebuildSel(); }
+const WALL_MECH_KIND = { wallLift: 1, wallFold: 1, wallParallel: 1 };
+const MOTION_NAMES = { flap: 'откидывается вверх', upover: 'уходит вверх и назад над шкафом', parallel: 'поднимается параллельно шкафу', fold: 'складывается пополам вверх' };
+function fillWallMech(type, cur) {
+  const sel = $('wall-mech');
+  sel.innerHTML = '';
+  fillSelect(sel, LIFT_OPTIONS);
+  sel.value = cur || 'none';
+  if (sel.value !== (cur || 'none')) sel.value = 'none';
+}
+function setWallMech(id) {
+  const m = selectedModule;
+  if (!m || !WALL_MECH_KIND[m.userData.type]) return;
+  m.userData.liftMech = id;
+  const u = m.userData;
+  buildModuleGeometry(m, u.type, u.W, u.H, u.D, u.T, u.Legs_H);
+  placeModule(m);
+  selectModule(m);
+}
+function updateWallMechInfo(m) {
+  const u = m.userData, opt = LIFT_OPTIONS.find(o => o.id === u.liftMech) || LIFT_OPTIONS[0];
+  const el = $('wall-mech-info');
+  if (opt.id === 'none') { el.textContent = 'Механизм не выбран. Выберите модель, чтобы проверить высоту корпуса и вес фасада.'; return; }
+  const hIn = u.H - 2 * u.T, w = (u.W - 4) * (u.H - 4) * u.T * 1e-9 * 700 + 0.3;
+  const okH = hIn >= opt.hMin && hIn <= opt.hMax;
+  const okW = opt.wMax >= 99 || (w >= opt.wMin && w <= opt.wMax);
+  let t = opt.brand + ' ' + opt.name + ': фасад ' + MOTION_NAMES[opt.motion || 'flap'] + '. Высота корпуса ' + opt.hMin + '–' + opt.hMax + ' мм' + (opt.wMax < 99 ? ', вес фасада ' + String(opt.wMin).replace('.', ',') + '–' + String(opt.wMax).replace('.', ',') + ' кг' : '') + '. ';
+  t += 'У вас: внутренняя высота ' + Math.round(hIn) + ' мм, фасад ≈ ' + w.toFixed(1).replace('.', ',') + ' кг. ';
+  t += (okH && okW) ? 'Подходит.' : (!okH ? 'Высота вне диапазона.' : 'Вес вне диапазона.');
+  el.textContent = t;
+}
+
 function setCornerSide(side) {
-  if (!selectedModule || selectedModule.userData.type !== 'corner') return;
+  if (!selectedModule || !isCorner(selectedModule.userData.type)) return;
   const u = selectedModule.userData;
   u.side = side;
   buildModuleGeometry(selectedModule, u.type, u.W, u.H, u.D, u.T, u.Legs_H);
@@ -49,12 +96,12 @@ function setCornerSide(side) {
 const FP_ORDER = ['none', 'left', 'right'];
 const FP_NAMES = { none: 'нет', left: 'слева', right: 'справа' };
 function cycleFalsePanel() {
-  if (!selectedModule || selectedModule.userData.type === 'corner' || layerOf(selectedModule.userData) === 'up') return;
+  if (!selectedModule || isCorner(selectedModule.userData.type) || layerOf(selectedModule.userData) === 'up') return;
   const cur = selectedModule.userData.fp || 'none';
   setFalsePanel(FP_ORDER[(FP_ORDER.indexOf(cur) + 1) % FP_ORDER.length]);
 }
 function setFalsePanel(v) {
-  if (!selectedModule || selectedModule.userData.type === 'corner') return;
+  if (!selectedModule || isCorner(selectedModule.userData.type)) return;
   const m = selectedModule, u = m.userData;
   u.fp = v;
   buildModuleGeometry(m, u.type, u.W, u.H, u.D, u.T, u.Legs_H);
@@ -69,7 +116,7 @@ function toggleHandleSide() {
   const m = selectedModule;
   if (!m) return;
   const u = m.userData;
-  if (!(u.type === 'door1' || u.type === 'wall1' || u.type === 'corner' || (u.type === 'tower' && u.upper !== 'double'))) return;
+  if (!(u.type === 'door1' || u.type === 'wall1' || u.type === 'tallFridge' || u.type === 'tallUtility' || u.type === 'towerOven' || isCorner(u.type) || (u.type === 'tower' && u.upper !== 'double'))) return;
   u.upperHandle = (u.upperHandle === 'left') ? 'right' : 'left';
   buildModuleGeometry(m, u.type, u.W, u.H, u.D, u.T, u.Legs_H);
   placeModule(m);
@@ -90,11 +137,11 @@ function selectModule(mod) {
   if (!mod) { panel.style.display = 'none'; return; }
   panel.style.display = 'block';
   const u = mod.userData, type = u.type;
-  const names = { door1: '1 дверь', door2: '2 двери', drawers2: '2 ящика', drawers3: '3 ящика', sink: 'под мойку', drawerDoor1: 'ящик + 1 дверь', drawerDoor2: 'ящик + 2 двери', oven: 'под духовку', open: 'открытая секция', corner: 'угловой', tower: 'пенал', wall1: 'верх, 1 дверь', wall2: 'верх, 2 двери', wallLift: 'верх с подъёмником', mezz: 'антресоль' };
+  const names = { door1: '1 дверь', door2: '2 двери', drawers2: '2 ящика', drawers3: '3 ящика', bottle: 'бутылочница', sink: 'под мойку', drawerDoor1: 'ящик + 1 дверь', drawerDoor2: 'ящик + 2 двери', oven: 'под духовку', open: 'открытая секция', corner: 'угловой', tower: 'пенал: духовка + СВЧ', tallFridge: 'пенал под холодильник', cargo: 'пенал-карго', pantry: 'пенал-кладовая', tallUtility: 'пенал хозяйственный', tallDrawers: 'пенал с ящиками', towerOven: 'пенал под духовку', tallOpen: 'пенал открытый', wall1: 'верх, 1 дверь', wall2: 'верх, 2 двери', wallLift: 'верх с подъёмником', wallFold: 'верх складной фасад', wallParallel: 'верх параллельный подъём', wallPull: 'верх выдвижной (iMove)', wallDry: 'верх с сушкой', wallGlass: 'верх витрина', wallOpen: 'верх открытый', mezz: 'антресоль' };
   $('sel-title').innerText = 'Модуль: ' + (names[type] || '');
 
   const iw = $('input-mod-w');
-  const RNG = { door1: [300, 600], door2: [600, 1000], sink: [600, 1200], drawerDoor1: [300, 600], drawerDoor2: [600, 1000], oven: [600, 600], open: [150, 600], corner: [1000, 1230], tower: [600, 600], wall1: [300, 600], wall2: [600, 1000], wallLift: [300, 1200], mezz: [600, 1200] }[type] || [300, 1200];
+  const RNG = { door1: [300, 600], door2: [600, 1000], bottle: [150, 300], sink: [600, 1200], drawerDoor1: [300, 600], drawerDoor2: [600, 1000], oven: [600, 600], open: [150, 600], corner: [1000, 1230], tower: [600, 600], tallFridge: [600, 600], cargo: [150, 600], pantry: [400, 900], tallUtility: [400, 600], tallDrawers: [300, 900], towerOven: [600, 600], tallOpen: [300, 900], wall1: [300, 600], wall2: [600, 1000], wallLift: [300, 1200], wallFold: [300, 1200], wallParallel: [300, 1200], wallPull: [300, 900], wallDry: [400, 1000], wallGlass: [300, 1000], wallOpen: [150, 1200], mezz: [600, 1200] }[type] || [300, 1200];
   iw.min = RNG[0]; iw.max = RNG[1]; iw.step = 10; iw.value = u.W; $('val-mod-w').innerText = u.W;
   const upLayer = (layerOf(u) === 'up');
   $('wall-box').style.display = upLayer ? 'block' : 'none';
@@ -104,13 +151,19 @@ function selectModule(mod) {
     iy.min = 1000; iy.max = Math.max(1000, Math.floor((roomHeight - u.H) / 10) * 10); iy.value = u.mountY; $('val-wall-y').innerText = u.mountY;
   }
 
+  $('glass-box').style.display = (type === 'wallGlass') ? 'block' : 'none';
+  if (type === 'wallGlass') { $('glass-type').value = u.glass || 'clear'; $('glass-frame').value = u.frame || 'mdf'; }
+  const wk = WALL_MECH_KIND[type];
+  $('wall-mech-box').style.display = wk ? 'block' : 'none';
+  if (wk) { fillWallMech(type, u.liftMech); updateWallMechInfo(mod); }
+
   const fwSel = facadeWidths(u);
   $('facade-info').innerText = 'Ширина фасада: ' + fwSel.map(r1).join(' + ') + ' мм';
-  $('corner-side').style.display = (type === 'corner') ? 'block' : 'none';
+  $('corner-side').style.display = isCorner(type) ? 'block' : 'none';
   $('side-left').classList.toggle('active', u.side === 'left');
   $('side-right').classList.toggle('active', u.side === 'right');
-  const fpVisible = !(type === 'corner' || upLayer);
-  const canHand = (type === 'door1' || type === 'wall1' || type === 'corner' || (type === 'tower' && u.upper !== 'double'));
+  const fpVisible = !(isCorner(type) || upLayer);
+  const canHand = (type === 'door1' || type === 'wall1' || type === 'tallFridge' || type === 'tallUtility' || type === 'towerOven' || isCorner(type) || (type === 'tower' && u.upper !== 'double'));
   $('fp-btn').style.display = fpVisible ? 'block' : 'none';
   $('hand-btn').style.display = canHand ? 'block' : 'none';
   $('opt-row').style.display = (fpVisible || canHand) ? 'flex' : 'none';
@@ -476,7 +529,7 @@ function pickModule() {
 function findPivot(p) {
   let o = p.hit.object;
   while (o && o !== p.m) {
-    if (o.userData && (o.userData.type === 'door' || o.userData.type === 'flap' || o.userData.type === 'drawer')) return o;
+    if (o.userData && (o.userData.type === 'door' || o.userData.type === 'flap' || o.userData.type === 'drawer' || o.userData.type === 'slide')) return o;
     o = o.parent;
   }
   return null;
@@ -545,10 +598,16 @@ window.addEventListener('pointerup', (e) => {
   }
   const wasMoved = drag && drag.moved;
   if (presentMode && drag && drag.pivotOnly && !drag.moved && drag.pivot) {
-    const d = drag.pivot.userData;
+    let d = drag.pivot.userData;
+    if (d.master) d = d.master;
+    const setT = (x) => {
+      if (x.type === 'door' || x.type === 'flap') x.targetAngle = x.isOpen ? (x.openAngle || -Math.PI / 2) : 0;
+      else if (x.type === 'drawer') x.targetZ = x.isOpen ? x.openZ : 0;
+      else if (x.type === 'slide') { x.targetY = x.isOpen ? x.openY : 0; x.targetZ = x.isOpen ? x.openZ : 0; }
+    };
     d.isOpen = !d.isOpen;
-    if (d.type === 'door' || d.type === 'flap') d.targetAngle = d.isOpen ? (d.openAngle || -Math.PI / 2) : 0;
-    else if (d.type === 'drawer') d.targetZ = d.isOpen ? d.openZ : 0;
+    setT(d);
+    if (d.linked) d.linked.forEach(l => { l.isOpen = d.isOpen; setT(l); });
   }
   drag = null;
   if (wasMoved && !presentMode) clampSides();
@@ -601,10 +660,16 @@ function buildModule(type, W, H, D, posX, side) {
   var rightSide = AddVertPanel(0, Legs_H + T, D, Legs_H + H, posX + W - T);
   rightSide.Name = "Боковина правая";
   var topY = Legs_H + H - T;
-  var backTsarga = AddHorizPanel(posX + T, 0, posX + W - T, 80, topY);
-  backTsarga.Name = "Царга задняя";
-  var frontTsarga = AddHorizPanel(posX + T, D - 80, posX + W - T, D, topY);
-  frontTsarga.Name = "Царга передняя";
+  var tallTypes = ["tower", "tallFridge", "cargo", "pantry", "tallUtility", "tallDrawers", "towerOven", "tallOpen"];
+  if (tallTypes.indexOf(type) >= 0) {
+    var topPanel = AddHorizPanel(posX + T, 0, posX + W - T, D, topY);
+    topPanel.Name = "Крышка";
+  } else {
+    var backTsarga = AddHorizPanel(posX + T, 0, posX + W - T, 80, topY);
+    backTsarga.Name = "Царга задняя";
+    var frontTsarga = AddHorizPanel(posX + T, D - 80, posX + W - T, D, topY);
+    frontTsarga.Name = "Царга передняя";
+  }
 
   if (type === "door1") {
     var shelfY = Legs_H + T + (H - 2 * T) / 2;
@@ -681,25 +746,174 @@ function buildModule(type, W, H, D, posX, side) {
       var front = AddFrontPanel(posX + 2, y1, posX + W - 2, y1 + frontH, D);
       front.Name = "Фасад ящика " + (i + 1) + " из " + count;
     }
+  } else if (type === "sink") {
+    var sm = posX + W / 2;
+    var sk1 = AddFrontPanel(posX + 2, Legs_H + 2, sm - 1, Legs_H + H - 2, D);
+    sk1.Name = "Створка левая (под мойку)";
+    var sk2 = AddFrontPanel(sm + 1, Legs_H + 2, posX + W - 2, Legs_H + H - 2, D);
+    sk2.Name = "Створка правая (под мойку)";
+  } else if (type === "drawerDoor1" || type === "drawerDoor2") {
+    var dfH = 180;
+    var yDr = Legs_H + H - 3 - dfH;
+    var doorTop = yDr - 3;
+    var dShelf = AddHorizPanel(posX + T + 1, 0, posX + W - T - 1, D - 20, Legs_H + T + (doorTop - Legs_H - 2) / 2);
+    dShelf.Name = "Полка вкладная";
+    var dFr = AddFrontPanel(posX + 2, yDr, posX + W - 2, yDr + dfH, D);
+    dFr.Name = "Фасад ящика";
+    if (type === "drawerDoor1") {
+      var dd = AddFrontPanel(posX + 2, Legs_H + 2, posX + W - 2, doorTop, D);
+      dd.Name = "Фасад 1 дверь";
+    } else {
+      var dm = posX + W / 2;
+      var dl = AddFrontPanel(posX + 2, Legs_H + 2, dm - 1, doorTop, D);
+      dl.Name = "Створка левая";
+      var dr = AddFrontPanel(dm + 1, Legs_H + 2, posX + W - 2, doorTop, D);
+      dr.Name = "Створка правая";
+    }
+  } else if (type === "bottle" || type === "cargo") {
+    var bf = AddFrontPanel(posX + 2, Legs_H + 3, posX + W - 2, Legs_H + H - 3, D);
+    bf.Name = (type === "cargo") ? "Фасад пенала-карго" : "Фасад бутылочницы";
+  } else if (type === "tallFridge") {
+    var shF = Legs_H + T + 1780;
+    var shFp = AddHorizPanel(posX + T, 0, posX + W - T, D, shF);
+    shFp.Name = "Полка над нишей холодильника";
+    var fLow = AddFrontPanel(posX + 2, Legs_H + 2, posX + W - 2, shF + T / 2 - 1.5, D);
+    fLow.Name = "Фасад холодильника (на дверь техники)";
+    var fUp = AddFrontPanel(posX + 2, shF + T / 2 + 1.5, posX + W - 2, Legs_H + H - 2, D);
+    fUp.Name = "Фасад антресоли";
+  } else if (type === "pantry") {
+    for (var pk = 1; pk <= 5; pk++) {
+      var ps = AddHorizPanel(posX + T + 1, 0, posX + W - T - 1, D - 20, Legs_H + T + pk * (H - 2 * T) / 6 - T / 2);
+      ps.Name = "Полка " + pk;
+    }
+    var yS = Legs_H + 1100;
+    if (W <= 600) {
+      var pl = AddFrontPanel(posX + 2, Legs_H + 2, posX + W - 2, yS, D);
+      pl.Name = "Фасад нижний";
+      var pu = AddFrontPanel(posX + 2, yS + 3, posX + W - 2, Legs_H + H - 2, D);
+      pu.Name = "Фасад верхний";
+    } else {
+      var pm = posX + W / 2;
+      var pl1 = AddFrontPanel(posX + 2, Legs_H + 2, pm - 1, yS, D);
+      pl1.Name = "Створка нижняя левая";
+      var pl2 = AddFrontPanel(pm + 1, Legs_H + 2, posX + W - 2, yS, D);
+      pl2.Name = "Створка нижняя правая";
+      var pu1 = AddFrontPanel(posX + 2, yS + 3, pm - 1, Legs_H + H - 2, D);
+      pu1.Name = "Створка верхняя левая";
+      var pu2 = AddFrontPanel(pm + 1, yS + 3, posX + W - 2, Legs_H + H - 2, D);
+      pu2.Name = "Створка верхняя правая";
+    }
+  } else if (type === "tallUtility") {
+    var yU0 = Legs_H + 1500;
+    var us0 = AddHorizPanel(posX + T + 1, 0, posX + W - T - 1, D - 20, yU0 - T / 2);
+    us0.Name = "Полка разделительная";
+    for (var uk = 1; uk <= 2; uk++) {
+      var us = AddHorizPanel(posX + T + 1, 0, posX + W - T - 1, D - 20, yU0 + uk * (Legs_H + H - T - yU0) / 3);
+      us.Name = "Полка " + uk;
+    }
+    var ul = AddFrontPanel(posX + 2, Legs_H + 2, posX + W - 2, yU0, D);
+    ul.Name = "Фасад нижний";
+    var uu = AddFrontPanel(posX + 2, yU0 + 3, posX + W - 2, Legs_H + H - 2, D);
+    uu.Name = "Фасад верхний";
+  } else if (type === "tallDrawers") {
+    var tn = 4, tg = 3;
+    var tfh = (H - (tn + 1) * tg) / tn;
+    for (var ti = 0; ti < tn; ti++) {
+      var ty = Legs_H + tg + ti * (tfh + tg);
+      var tf = AddFrontPanel(posX + 2, ty, posX + W - 2, ty + tfh, D);
+      tf.Name = "Фасад ящика " + (ti + 1) + " из " + tn;
+    }
+  } else if (type === "towerOven") {
+    var yD2 = Legs_H + T;
+    var o1 = yD2 + 720;
+    var o2 = o1 + T + 600;
+    var oa = AddHorizPanel(posX + T, 0, posX + W - T, D, o1);
+    oa.Name = "Полка под духовку";
+    var ob2 = AddHorizPanel(posX + T, 0, posX + W - T, D, o2);
+    ob2.Name = "Полка над духовкой";
+    var od1 = AddFrontPanel(posX + 2, yD2 + 1.5, posX + W - 2, yD2 + 358.5, D);
+    od1.Name = "Фасад ящика 1";
+    var od2 = AddFrontPanel(posX + 2, yD2 + 361.5, posX + W - 2, yD2 + 718.5, D);
+    od2.Name = "Фасад ящика 2";
+    var yU2 = o2 + T;
+    for (var ok = 1; ok <= 2; ok++) {
+      var osh = AddHorizPanel(posX + T + 1, 0, posX + W - T - 1, D - 20, yU2 + ok * (Legs_H + H - T - yU2) / 3);
+      osh.Name = "Полка " + ok;
+    }
+    var oup = AddFrontPanel(posX + 2, yU2 + 1.5, posX + W - 2, Legs_H + H - 2, D);
+    oup.Name = "Фасад верхний";
+  } else if (type === "tallOpen") {
+    for (var tk = 1; tk <= 6; tk++) {
+      var tsh = AddHorizPanel(posX + T + 1, 0, posX + W - T - 1, D - 20, Legs_H + T + tk * (H - 2 * T) / 7 - T / 2);
+      tsh.Name = "Полка " + tk;
+    }
+  } else if (type === "oven") {
+    var shTop = Legs_H + H - 600;
+    var ovShelf = AddHorizPanel(posX + T, 0, posX + W - T, D, shTop - T);
+    ovShelf.Name = "Полка под духовку";
+    var ovFr = AddFrontPanel(posX + 2, Legs_H + 2, posX + W - 2, shTop - 2, D);
+    ovFr.Name = "Фасад ящика под духовкой";
+  } else if (type === "open") {
+    for (var k = 1; k <= 2; k++) {
+      var os = AddHorizPanel(posX + T + 1, 0, posX + W - T - 1, D - 20, Legs_H + T + k * (H - 2 * T) / 3 - T / 2);
+      os.Name = "Полка " + k;
+    }
   }
 }
 `;
 
   script += `
-function buildWall(type, W, H, D, posX, Y) {
-  var bottom = AddHorizPanel(posX, 0, posX + W, D, Y);
-  bottom.Name = "Дно (верхний модуль)";
+function buildWall(type, W, H, D, posX, Y, motion, info) {
+  if (type !== "wallDry") {
+    var bottom = AddHorizPanel(posX + T, 0, posX + W - T, D, Y);
+    bottom.Name = "Дно (верхний модуль)";
+  } else {
+    var rb = AddHorizPanel(posX + T, 0, posX + W - T, 80, Y);
+    rb.Name = "Планка нижняя задняя (сушка)";
+    var rf = AddHorizPanel(posX + T, D - 80, posX + W - T, D, Y);
+    rf.Name = "Планка нижняя передняя (сушка)";
+  }
   var top = AddHorizPanel(posX + T, 0, posX + W - T, D, Y + H - T);
   top.Name = "Крышка (верхний модуль)";
-  var ls = AddVertPanel(0, Y + T, D, Y + H, posX);
+  var ls = AddVertPanel(0, Y, D, Y + H, posX);
   ls.Name = "Боковина левая";
-  var rs = AddVertPanel(0, Y + T, D, Y + H, posX + W - T);
+  var rs = AddVertPanel(0, Y, D, Y + H, posX + W - T);
   rs.Name = "Боковина правая";
-  if (type !== "mezz") {
+  if (!(type === "mezz" || type === "wallDry" || type === "wallPull" || type === "wallOpen")) {
     var sh = AddHorizPanel(posX + T + 1, 0, posX + W - T - 1, D - 20, Y + T + (H - 2 * T) / 2);
     sh.Name = "Полка вкладная";
   }
-  if (type === "wall2" || type === "mezz") {
+  var lf = (type === "wallLift" || type === "wallFold" || type === "wallParallel");
+  if (lf && motion === "fold") {
+    var hf = (H - 4 - 3) / 2;
+    var fl = AddFrontPanel(posX + 2, Y + 2, posX + W - 2, Y + 2 + hf, D);
+    fl.Name = "Фасад складной нижний";
+    var fu = AddFrontPanel(posX + 2, Y + 2 + hf + 3, posX + W - 2, Y + H - 2, D);
+    fu.Name = "Фасад складной верхний";
+  } else if (lf) {
+    var fp1 = AddFrontPanel(posX + 2, Y + 2, posX + W - 2, Y + H - 2, D);
+    fp1.Name = (motion === "parallel") ? "Фасад подъёмный (параллельный)" : (motion === "upover" ? "Фасад подъёмный (вверх и назад)" : "Фасад подъёмный (откидной)");
+  } else if (type === "wallPull") {
+    var fi = AddFrontPanel(posX + 2, Y + 2, posX + W - 2, Y + H - 2, D);
+    fi.Name = "Фасад выдвижной (iMove)";
+  } else if (type === "wallDry" || type === "wallGlass") {
+    var nm = (type === "wallDry") ? "Фасад (шкаф с сушкой)" : "Витрина: " + info;
+    if (W <= 600) {
+      var g0 = AddFrontPanel(posX + 2, Y + 2, posX + W - 2, Y + H - 2, D);
+      g0.Name = nm;
+    } else {
+      var gm = posX + W / 2;
+      var g1 = AddFrontPanel(posX + 2, Y + 2, gm - 1, Y + H - 2, D);
+      g1.Name = nm + " левая";
+      var g2 = AddFrontPanel(gm + 1, Y + 2, posX + W - 2, Y + H - 2, D);
+      g2.Name = nm + " правая";
+    }
+  } else if (type === "wallOpen") {
+    for (var k = 1; k <= 2; k++) {
+      var ws = AddHorizPanel(posX + T + 1, 0, posX + W - T - 1, D - 20, Y + T + k * (H - 2 * T) / 3 - T / 2);
+      ws.Name = "Полка " + k;
+    }
+  } else if (type === "wall2" || type === "mezz") {
     var mx = posX + W / 2;
     var f1 = AddFrontPanel(posX + 2, Y + 2, mx - 1, Y + H - 2, D);
     f1.Name = "Створка левая";
@@ -715,7 +929,7 @@ function buildWall(type, W, H, D, posX, Y) {
   modules.forEach((m) => {
     const u = m.userData;
     if (layerOf(u) === 'up') {
-      script += `buildWall("${u.type}", ${u.W}, ${u.H}, ${u.D}, ${Math.round(u.s)}, ${u.mountY}); // стена: ${u.wall}\n`;
+      script += `buildWall("${u.type}", ${u.W}, ${u.H}, ${u.D}, ${Math.round(u.s)}, ${u.mountY}, "${liftMotion(u)}", "${glassInfo(u)}"); // стена: ${u.wall}${(u.liftMech && u.liftMech !== 'none') ? ' механизм: ' + ((LIFT_OPTIONS.find(o => o.id === u.liftMech) || {}).brand || '') + ' ' + ((LIFT_OPTIONS.find(o => o.id === u.liftMech) || {}).name || '') : ''}\n`;
       return;
     }
     const cabX = Math.round(u.s + fpOffset(u));
@@ -750,6 +964,10 @@ function animate() {
       if (d.type === 'door') obj.rotation.y += (d.targetAngle - obj.rotation.y) * 0.1;
       else if (d.type === 'flap') obj.rotation.x += (d.targetAngle - obj.rotation.x) * 0.1;
       else if (d.type === 'drawer') obj.position.z += (((d.baseZ || 500) + d.targetZ) - obj.position.z) * 0.1;
+      else if (d.type === 'slide') {
+        obj.position.y += ((d.baseY + d.targetY) - obj.position.y) * 0.1;
+        obj.position.z += ((d.baseZ + d.targetZ) - obj.position.z) * 0.1;
+      }
     });
     if (m.liftRig) updateLiftRig(m);
   });

@@ -37,13 +37,9 @@ const PRICE_DEFS = [
     ['ct_stone', 'Искусственный камень (условная цена)', 'м²', 40000],
     ['ct_quartz', 'Кварц (условная цена)', 'м²', 55000]
   ]],
-  ['Шкафы: наполнение AKS и система', [
-    ['rod_m', 'Штанга AKS (за погонный метр)', 'м.п.', 195],
-    ['rod_holder', 'Штангодержатель AKS', 'шт.', 15],
-    ['pantograph', 'Пантограф AKS LIFT', 'шт.', 4500],
-    ['trouser', 'Брючница выдвижная (цена не задана)', 'шт.', 0],
-    ['shoes', 'Обувница выдвижная (цена не задана)', 'шт.', 0],
-    ['slide_door', 'Раздвижная система купе, на одну дверь (цена не задана)', 'шт.', 0]
+  ['Витрины', [
+    ['glass_m2', 'Стекло или зеркало для витрин (условная цена)', 'м²', 3500],
+    ['alu_frame_m', 'Алюминиевый профиль рамки Аристо (условная цена)', 'м.п.', 450]
   ]],
   ['Работа и прочее', [
     ['appliances', 'Техника, мойка, смесители (вручную)', 'сумма', 0],
@@ -73,7 +69,7 @@ function costHingeCount(h) { const H = Math.round(h) + 4; return H < 1000 ? 2 : 
 
 function costModule(u, P) {
   const W = u.W, H = u.H, D = u.D, T = u.T, L = u.Legs_H;
-  const r = { body: 0, front: 0, hdf: 0, edgeF: 0, edgeB: 0, hinges: 0, handles: 0, drawers: 0, legs: 0, lift: 0, liftN: 0, confirm: 0 };
+  const r = { body: 0, front: 0, hdf: 0, edgeF: 0, edgeB: 0, hinges: 0, handles: 0, drawers: 0, legs: 0, lift: 0, liftN: 0, confirm: 0, glass: 0, prof: 0 };
   const a = (w, h) => w * h / 1e6, mm = v => v / 1000;
   const up = (layerOf(u) === 'up');
   const body = (w, h) => { r.body += a(w, h); };
@@ -99,9 +95,9 @@ function costModule(u, P) {
   };
 
   r.confirm = up ? 8 : 12;
-  body(W, D); edgeB(W);
-  body(H - T, D); body(H - T, D); edgeB(2 * (H - T));
-  if (u.type === 'tower' || up) { body(W - 2 * T, D); edgeB(W - 2 * T); }
+  if (up) { body(W - 2 * T, D); edgeB(W - 2 * T); body(H, D); body(H, D); edgeB(2 * H); }
+  else { body(W, D); edgeB(W); body(H - T, D); body(H - T, D); edgeB(2 * (H - T)); }
+  if (isTall(u.type) || up) { body(W - 2 * T, D); edgeB(W - 2 * T); }
   else { body(W - 2 * T, 80); body(W - 2 * T, 80); edgeB(2 * (W - 2 * T)); }
   r.hdf += a(W - 4, H - 4);
   if (!up) { front(W, L, false); r.legs = 4; }
@@ -114,7 +110,11 @@ function costModule(u, P) {
   else if (t === 'wallFold' || t === 'wallParallel') { const m = liftMotion(u); shelf(); if (m === 'fold') { const hf = (H - 7) / 2; front(W - 4, hf); front(W - 4, hf); } else front(W - 4, H - 4); r.handles += 1; r.lift += liftPrice(); r.liftN += 1; }
   else if (t === 'wallPull') { front(W - 4, H - 4); r.handles += 1; r.drawers += 1; r.lift += liftPrice(); r.liftN += 1; }
   else if (t === 'wallDry') { body(W - 2 * T, 80); body(W - 2 * T, 80); if (W <= 600) door(W - 4, H - 4); else { const fw = (W - 6) / 2; door(fw, H - 4); door(fw, H - 4); } }
-  else if (t === 'wallGlass') { shelf(); if (W <= 600) door(W - 4, H - 4); else { const fw = (W - 6) / 2; door(fw, H - 4); door(fw, H - 4); } }
+  else if (t === 'wallGlass') {
+    shelf();
+    const gl = (w, h) => { const alu = u.frame && u.frame !== 'mdf', fr = alu ? 20 : 40; r.glass += a(w - 2 * fr, h - 2 * fr); if (alu) r.prof += mm(2 * (w + h)); else front(w, h); r.hinges += costHingeCount(h); r.handles += 1; };
+    if (W <= 600) gl(W - 4, H - 4); else { const fw = (W - 6) / 2; gl(fw, H - 4); gl(fw, H - 4); }
+  }
   else if (t === 'wallOpen') { shelf(); shelf(); }
   else if (t === 'wallLift') { shelf(); const m = liftMotion(u); if (m === 'fold') { const hf = (H - 7) / 2; front(W - 4, hf); front(W - 4, hf); } else front(W - 4, H - 4); r.handles += 1; r.lift += liftPrice(); r.liftN += 1; }
   else if (t === 'corner') {
@@ -124,7 +124,7 @@ function costModule(u, P) {
   } else if (t === 'drawers2' || t === 'drawers3') {
     const n = (t === 'drawers2') ? 2 : 3, fh = (H - (n + 1) * 3) / n;
     for (let i = 0; i < n; i++) { front(W - 4, fh); drawerBox(fh); }
-  } else if (t === 'bottle') {
+  } else if (t === 'bottle' || t === 'cargo') {
     front(W - 4, H - 6); r.drawers += 1; r.handles += 1;
   } else if (t === 'sink') {
     const fw = (W - 6) / 2; door(fw, H - 4); door(fw, H - 4);
@@ -137,6 +137,27 @@ function costModule(u, P) {
     body(W - 2 * T, D); edgeB(W - 2 * T); front(W - 4, fh); drawerBox(fh);
   } else if (t === 'open') {
     shelf(); shelf();
+  } else if (t === 'tallFridge') {
+    const sh = L + T + 1780;
+    body(W - 2 * T, D); edgeB(W - 2 * T);
+    door(W - 4, sh + T / 2 - 1.5 - (L + 2)); door(W - 4, (L + H - 2) - (sh + T / 2 + 1.5));
+  } else if (t === 'pantry') {
+    for (let k = 0; k < 5; k++) shelf();
+    const lowH = 1098, upH = (L + H - 2) - (L + 1103);
+    if (W <= 600) { door(W - 4, lowH); door(W - 4, upH); } else { const fw = (W - 6) / 2; door(fw, lowH); door(fw, lowH); door(fw, upH); door(fw, upH); }
+  } else if (t === 'tallUtility') {
+    shelf(); shelf(); shelf();
+    door(W - 4, 1498); door(W - 4, (L + H - 2) - (L + 1503));
+  } else if (t === 'tallDrawers') {
+    const n = 4, fh = (H - (n + 1) * 3) / n;
+    for (let i = 0; i < n; i++) { front(W - 4, fh); drawerBox(fh); }
+  } else if (t === 'towerOven') {
+    body(W - 2 * T, D); edgeB(W - 2 * T); body(W - 2 * T, D); edgeB(W - 2 * T);
+    front(W - 4, 357); drawerBox(357); front(W - 4, 357); drawerBox(357);
+    shelf(); shelf();
+    door(W - 4, (L + H - 2) - (L + T + 720 + T + 600 + T + 1.5));
+  } else if (t === 'tallOpen') {
+    for (let k = 0; k < 6; k++) shelf();
   } else if (t === 'tower') {
     for (let i = 0; i < 3; i++) { body(W - 2 * T, D); edgeB(W - 2 * T); }
     front(567, 357); drawerBox(357);
@@ -162,14 +183,14 @@ function costCalc(P, frontKey, mods, ctInfo, hingeKey, drawerKey, drawerName, hi
   drawerKey = drawerKey || 'drawer_ball';
   const cutF = (frontKey.indexOf('front_panel') === 0);
   const w = 1 + P.waste / 100;
-  const tot = { body: 0, front: 0, hdf: 0, edgeF: 0, edgeB: 0, hinges: 0, handles: 0, drawers: 0, legs: 0, lift: 0, liftN: 0, confirm: 0 };
+  const tot = { body: 0, front: 0, hdf: 0, edgeF: 0, edgeB: 0, hinges: 0, handles: 0, drawers: 0, legs: 0, lift: 0, liftN: 0, confirm: 0, glass: 0, prof: 0 };
   const perModule = [];
   mods.forEach(u => {
     const r = costModule(u, P);
     Object.keys(tot).forEach(k => { tot[k] += r[k]; });
     const sum = r.body * w * P.ldsp_body + r.front * w * P[frontKey] + r.hdf * w * P.hdf +
       r.body * P.cut_body + (cutF ? r.front * P.cut_front : 0) + r.hinges * P[hingeKey] + r.handles * P.handle +
-      r.drawers * P[drawerKey] + r.legs * P.leg + r.confirm * P.confirm + r.lift;
+      r.drawers * P[drawerKey] + r.legs * P.leg + r.confirm * P.confirm + r.lift + r.glass * P.glass_m2 + r.prof * P.alu_frame_m;
     perModule.push({ u, sum });
   });
   const lines = [
@@ -183,7 +204,9 @@ function costCalc(P, frontKey, mods, ctInfo, hingeKey, drawerKey, drawerName, hi
     ['Фурнитура', 'Ручки', tot.handles, 'шт.', P.handle],
     ['Фурнитура', 'Ящики: ' + (drawerName || 'шариковые направляющие'), tot.drawers, 'шт.', P[drawerKey]],
     ['Фурнитура', 'Ножки', tot.legs, 'шт.', P.leg],
-    ['Фурнитура', 'Подъёмные механизмы', tot.liftN, 'шт.', tot.liftN ? tot.lift / tot.liftN : 0]
+    ['Фурнитура', 'Подъёмные механизмы', tot.liftN, 'шт.', tot.liftN ? tot.lift / tot.liftN : 0],
+    ['Материалы', 'Стекло и зеркало витрин', tot.glass, 'м²', P.glass_m2],
+    ['Материалы', 'Алюминиевый профиль рамок (Аристо)', tot.prof, 'м.п.', P.alu_frame_m]
   ];
   if (ctInfo && ctInfo.area > 0) {
     if (ctInfo.type === 'post') lines.push(['Столешница', ctInfo.name, ctInfo.len / 1000, 'м.п.', P.ct_post]);
@@ -199,7 +222,7 @@ function costCalc(P, frontKey, mods, ctInfo, hingeKey, drawerKey, drawerName, hi
 // ==/PURE==
 
 // ---- сбор данных со сцены ----
-const COST_NAMES = { door1: 'Тумба 1 дверь', door2: 'Тумба 2 двери', drawers2: 'Тумба 2 ящика', drawers3: 'Тумба 3 ящика', corner: 'Угловая тумба', bottle: 'Бутылочница', sink: 'Тумба под мойку', drawerDoor1: 'Тумба ящик + 1 дверь', drawerDoor2: 'Тумба ящик + 2 двери', oven: 'Тумба под духовку', open: 'Открытая секция', tower: 'Пенал', wall1: 'Навесной 1 дверь', wall2: 'Навесной 2 двери', wallLift: 'Навесной с подъёмником', wallFold: 'Навесной складной фасад', wallParallel: 'Навесной параллельный подъём', wallPull: 'Навесной выдвижной (iMove)', wallDry: 'Навесной с сушкой', wallGlass: 'Навесной витрина', wallOpen: 'Навесной открытый', mezz: 'Антресоль' };
+const COST_NAMES = { door1: 'Тумба 1 дверь', door2: 'Тумба 2 двери', drawers2: 'Тумба 2 ящика', drawers3: 'Тумба 3 ящика', corner: 'Угловая тумба', bottle: 'Бутылочница', sink: 'Тумба под мойку', drawerDoor1: 'Тумба ящик + 1 дверь', drawerDoor2: 'Тумба ящик + 2 двери', oven: 'Тумба под духовку', open: 'Открытая секция', tower: 'Пенал: духовка + СВЧ', tallFridge: 'Пенал под холодильник', cargo: 'Пенал-карго', pantry: 'Пенал-кладовая', tallUtility: 'Пенал хозяйственный', tallDrawers: 'Пенал с ящиками', towerOven: 'Пенал под духовку', tallOpen: 'Пенал открытый', wall1: 'Навесной 1 дверь', wall2: 'Навесной 2 двери', wallLift: 'Навесной с подъёмником', wallFold: 'Навесной складной фасад', wallParallel: 'Навесной параллельный подъём', wallPull: 'Навесной выдвижной (iMove)', wallDry: 'Навесной с сушкой', wallGlass: 'Навесной витрина', wallOpen: 'Навесной открытый', mezz: 'Антресоль' };
 const COST_WALLS = { back: 'задняя стена', left: 'левая стена', right: 'правая стена' };
 const CT_NAMES = { post: 'Столешница постформинг', compact: 'Столешница компакт-плита', stone: 'Столешница искусственный камень', quartz: 'Столешница кварц' };
 
@@ -428,7 +451,7 @@ function mdfBuild() {
 
 
 // ===== Проекты: сохранение и загрузка =====
-const PROJ_KEYS = ['type', 'W', 'H', 'D', 'T', 'Legs_H', 'side', 'wall', 's', 'fp', 'upper', 'upperHandle', 'lift', 'liftH', 'liftMech', 'liftOpen', 'shelves', 'shelfGap', 'shelfStep', 'mountY'];
+const PROJ_KEYS = ['glass', 'frame', 'type', 'W', 'H', 'D', 'T', 'Legs_H', 'side', 'wall', 's', 'fp', 'upper', 'upperHandle', 'lift', 'liftH', 'liftMech', 'liftOpen', 'shelves', 'shelfGap', 'shelfStep', 'mountY'];
 const PROJ_STORE = 'kitchenProjects_v1', PROJ_AUTO = 'kitchenAutosave_v1';
 let projFrontType = 'МДФ Пленка';
 const projSurf = { door: { color: 0xc49a62, decor: null }, body: { color: 0xf1f2f6, decor: null }, hdf: { color: 0xc9b79a, decor: null } };
@@ -462,9 +485,7 @@ function projGather(name) {
     surf: JSON.parse(JSON.stringify(projSurf)),
     handleMat: { color: handleMat.color.getHex(), roughness: handleMat.roughness, metalness: handleMat.metalness },
     ct: { on: CT.on, type: CT.type, thick: CT.thick, decor: CT.decor, overhang: CT.overhang, splash: CT.splash, texScale: CT.texScale },
-    mode: (window.wdActive && window.wdExport && window.wdExport().on) ? 'wardrobe' : 'kitchen',
-    wardrobe: (window.wdExport && window.wdActive && window.wdActive()) ? window.wdExport() : undefined,
-    modules: (window.wdKitchenModules ? window.wdKitchenModules() : modules).map(g => { const o = {}; PROJ_KEYS.forEach(k => { if (g.userData[k] !== undefined) o[k] = g.userData[k]; }); return o; })
+    modules: modules.map(g => { const o = {}; PROJ_KEYS.forEach(k => { if (g.userData[k] !== undefined) o[k] = g.userData[k]; }); return o; })
   };
 }
 
@@ -476,7 +497,6 @@ function projClear() {
 
 function projApply(p) {
   if (!p || p.app !== 'kitchen' || !Array.isArray(p.modules)) throw new Error('Это не файл проекта кухни');
-  if (window.wdExitMode) window.wdExitMode();
   projClear();
   if (p.room) {
     document.getElementById('room-w').value = p.room.w;
@@ -516,7 +536,6 @@ function projApply(p) {
     scene.add(g);
     modules.push(g);
   });
-  if (p.wardrobe && window.wdImport) window.wdImport(Object.assign({}, p.wardrobe, { on: p.mode === 'wardrobe' }));
   if (p.ct) {
     Object.assign(CT, p.ct);
     const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
@@ -536,7 +555,7 @@ function projAutoGet() { try { return JSON.parse(localStorage.getItem(PROJ_AUTO)
 let projLastAuto = '';
 setInterval(() => {
   try {
-    if (!(window.wdKitchenModules ? window.wdKitchenModules() : modules).length && !(window.wdActive && window.wdActive())) return;
+    if (!modules.length) return;
     const str = JSON.stringify(projGather('Автосохранение'));
     if (str === projLastAuto) return;
     projLastAuto = str;
