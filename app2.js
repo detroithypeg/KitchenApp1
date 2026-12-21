@@ -576,7 +576,7 @@ function pickWall(pt, cur) {
 }
 
 window.addEventListener('pointerdown', (e) => {
-  if (e.target.closest('.sidebar-left') || e.target.closest('.sidebar-right') || e.target.closest('button') || e.target.closest('#lift-card')) return;
+  if (e.target.closest('.sidebar-left') || e.target.closest('.sidebar-right') || e.target.closest('button') || e.target.closest('#lift-card') || e.target.closest('#module-panel') || e.target.closest('#fab-group') || e.target.closest('#cost-modal') || e.target.closest('#cut-modal') || e.target.closest('#proj-modal')) return;
   setRay(e);
   const p = pickModule();
 
