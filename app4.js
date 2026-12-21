@@ -99,7 +99,7 @@ function costModule(u, P) {
   else { body(W - 2 * T, 80); body(W - 2 * T, 80); edgeB(2 * (W - 2 * T)); }
   r.hdf += a(W - 4, H - 4);
   if (!up) { front(W, L, false); r.legs = 4; }
-  if (u.fp && u.fp !== 'none') { front(50, H - 4); front(50, L, false); }
+  if (u.fp && u.fp !== 'none') { front(fpw(u), H - 4); if (!up) front(fpw(u), L, false); }
 
   const t = geoType(u.type, u.W);
   if (t === 'dishwasher') { front(W - 4, H - 4); r.handles += 1; }

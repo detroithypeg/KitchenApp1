@@ -34,7 +34,7 @@ function findSpot(m) {
 function addModule(type, defaultW, side) {
   const up = (layerOf({ type }) === 'up');
   const group = new THREE.Group();
-  const UPCFG = { wall1: { D: 320, H: 720, Y: 1400 }, wall2: { D: 320, H: 720, Y: 1400 }, wallLift: { D: 320, H: 720, Y: 1400 }, wallFold: { D: 320, H: 720, Y: 1400 }, wallParallel: { D: 320, H: 480, Y: 1400 }, wallPull: { D: 320, H: 720, Y: 1400 }, wallDry: { D: 350, H: 720, Y: 1400 }, wallGlass: { D: 320, H: 720, Y: 1400 }, wallOpen: { D: 320, H: 720, Y: 1400 }, wallHood: { D: 350, H: 570, Y: 1550 }, mezz: { D: 560, H: 400, Y: 2100 } };
+  const UPCFG = { wall1: { D: 320, H: 720, Y: 1400 }, wall2: { D: 320, H: 720, Y: 1400 }, wallLift: { D: 320, H: 720, Y: 1400 }, wallFold: { D: 320, H: 720, Y: 1400 }, wallParallel: { D: 320, H: 480, Y: 1400 }, wallPull: { D: 320, H: 720, Y: 1400 }, wallDry: { D: 320, H: 720, Y: 1400 }, wallGlass: { D: 320, H: 720, Y: 1400 }, wallOpen: { D: 320, H: 720, Y: 1400 }, wallHood: { D: 320, H: 570, Y: 1550 }, mezz: { D: 560, H: 400, Y: 2100 } };
   let c = UPCFG[type];
   if (type === 'wallBoiler') {
     const ups = modules.filter(o => layerOf(o.userData) === 'up' && o.userData.type !== 'wallBoiler' && o.userData.type !== 'mezz');
@@ -126,7 +126,7 @@ function setCornerSide(side) {
 const FP_ORDER = ['none', 'left', 'right'];
 const FP_NAMES = { none: 'нет', left: 'слева', right: 'справа' };
 function cycleFalsePanel() {
-  if (!selectedModule || isCorner(selectedModule.userData.type) || layerOf(selectedModule.userData) === 'up') return;
+  if (!selectedModule || isCorner(selectedModule.userData.type)) return;
   const cur = selectedModule.userData.fp || 'none';
   setFalsePanel(FP_ORDER[(FP_ORDER.indexOf(cur) + 1) % FP_ORDER.length]);
 }
@@ -193,7 +193,7 @@ function selectModule(mod) {
   $('corner-side').style.display = isCorner(type) ? 'block' : 'none';
   $('side-left').classList.toggle('active', u.side === 'left');
   $('side-right').classList.toggle('active', u.side === 'right');
-  const fpVisible = !(isCorner(type) || upLayer);
+  const fpVisible = !isCorner(type);
   const canHand = canFlip(u);
   $('fp-btn').style.display = fpVisible ? 'block' : 'none';
   $('hand-btn').style.display = canHand ? 'block' : 'none';
@@ -995,6 +995,10 @@ function buildWall(type, W, H, D, posX, Y, motion, info) {
     const u = m.userData;
     if (layerOf(u) === 'up') {
       const wInfo = (u.type === 'wallBoiler') ? (boilerN(u) + '|' + (u.grille || 'none') + '|' + (u.grilleOn || 'both')) : (u.type === 'wallHood' ? (u.hood || 'telescopic') : glassInfo(u));
+      if (u.fp && u.fp !== 'none') {
+        const wx = Math.round(u.s + fpOffset(u)), px2 = (u.fp === 'left') ? wx - fpw(u) : wx + u.W, my = Math.round(mountYOf(u));
+        script += `var fpw1 = AddFrontPanel(${px2}, ${my + 2}, ${px2 + fpw(u)}, ${my + u.H - 2}, ${u.D});\nfpw1.Name = \"Вставка ${fpw(u)} (верхний модуль)\";\n`;
+      }
       script += `buildWall("${u.type}", ${u.W}, ${u.H}, ${u.D}, ${Math.round(u.s)}, ${Math.round(mountYOf(u))}, "${liftMotion(u)}", "${wInfo}"); // стена: ${u.wall}${(u.liftMech && u.liftMech !== 'none') ? ' механизм: ' + ((LIFT_OPTIONS.find(o => o.id === u.liftMech) || {}).brand || '') + ' ' + ((LIFT_OPTIONS.find(o => o.id === u.liftMech) || {}).name || '') : ''}\n`;
       return;
     }
@@ -1116,7 +1120,7 @@ function updateExtraUI(mod) {
   if (!mod) return;
   const u = mod.userData, type = u.type, up = (layerOf(u) === 'up');
   $('mod-handle').value = u.handle || '';
-  const fpOn = !(isCorner(type) || up) && u.fp && u.fp !== 'none';
+  const fpOn = !isCorner(type) && u.fp && u.fp !== 'none';
   $('fpw-row').style.display = fpOn ? 'block' : 'none';
   $('input-fpw').value = fpw(u); $('val-fpw').innerText = fpw(u);
   const hasCT = (typeof CT !== 'undefined');

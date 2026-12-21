@@ -945,7 +945,7 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
   const old = group.userData || {};
   const isUp = (layerOf({ type }) === 'up');
   const side = old.side || 'left', wall = old.wall || 'back', s = old.s || 0;
-  const fp = (isCorner(type) || isUp) ? 'none' : (old.fp || 'none');
+  const fp = isCorner(type) ? 'none' : (old.fp || 'none');
   const upper = old.upper || 'single', upperHandle = old.upperHandle || 'right', lift = !!old.lift, liftH = old.liftH || 400;
   const mountY = old.mountY || 0;
   const glass = old.glass || 'clear', frame = old.frame || 'mdf';
@@ -972,7 +972,7 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
   if (fp !== 'none') {
     const fx = (fp === 'left') ? -fpW : W;
     makeBox(fpW, H - 4, T, doorMat, fx, Legs_H + 2, Df, group);
-    makeBox(fpW, Legs_H, T, doorMat, fx, 0, D - 50, group);
+    if (!isUp) makeBox(fpW, Legs_H, T, doorMat, fx, 0, D - 50, group);
   }
   if (isUp) {
     if (type !== 'wallDry') makeBox(W - 2 * T, T, D, bodyMat, T, Legs_H, 0, group);
