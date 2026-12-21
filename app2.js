@@ -1011,6 +1011,7 @@ function buildWall(type, W, H, D, posX, Y, motion, info) {
         script += `// ВЫРЕЗ в столешнице под ${c.kind === 'sink' ? 'накладную мойку ' + Math.round(c.ow) + 'x' + c.od : 'варочную панель ' + HOB.w + 'x' + HOB.d}: размер выреза ${Math.round(c.cw)}x${Math.round(c.cd)}, центр от стены ${Math.round(c.zc)}${cx !== null ? ', центр по длине X=' + Math.round(cx) : ''}\n`;
       });
     }
+    if (ri === 0) modules.forEach(m => { const u = m.userData; if (u.apron && isCorner(u.type) && u.wall === 'back') script += `// Фартук 10 мм на боковой стене у углового модуля (сторона ${u.side}): глубина ${Math.round(frontDepth(u) + CT.overhang)}, высота ${CT.apronH}\n`; });
     r.aprons.forEach(a => {
       if (r.wall === 'back') script += `var apr = AddFrontPanel(${Math.round(r.start + a.x0)}, ${Math.round(r.baseY + (CT.on ? ctTopT() : 0))}, ${Math.round(r.start + a.x1)}, ${Math.round(r.baseY + (CT.on ? ctTopT() : 0) + CT.apronH)}, 10);\napr.Name = \"Фартук 10 мм, высота ${CT.apronH}\";\n`;
       else script += `// Фартук на стене ${r.wall}: ширина ${Math.round(a.x1 - a.x0)}, высота ${CT.apronH}, толщина 10\n`;

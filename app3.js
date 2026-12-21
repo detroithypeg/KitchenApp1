@@ -25,8 +25,8 @@ const CT_TYPES = {
     ]
   },
   stone: {
-    name: 'Искусственный камень', thicks: [20, 30, 40], thick: 30, rough: 0.3,
-    note: 'Акриловый камень: плита 12 мм, видимая кромка набирается подклейкой полосы до 20, 30 или 40 мм.',
+    name: 'Искусственный камень', thicks: [12, 20, 30, 40], thick: 30, rough: 0.3,
+    note: 'Акриловый камень: плита 12 мм; для 20, 30 и 40 мм видимая кромка набирается подклейкой полосы.',
     decors: [
       { n: 'Белый', base: '#f1efe9', pat: 'speckle', acc: '#dcd8cf' }, { n: 'Бежевый', base: '#d9cdb6', pat: 'speckle', acc: '#b8a98c' },
       { n: 'Серый', base: '#b3b3b0', pat: 'speckle', acc: '#85857f' }, { n: 'Чёрный', base: '#202022', pat: 'speckle', acc: '#3a3a3d' },
@@ -34,8 +34,8 @@ const CT_TYPES = {
     ]
   },
   quartz: {
-    name: 'Кварц', thicks: [12, 20, 30], thick: 20, rough: 0.2,
-    note: 'Кварцевый агломерат: слэбы 12, 20 и 30 мм, кромка со снятой фаской.',
+    name: 'Кварц', thicks: [12, 20, 30, 40], thick: 20, rough: 0.2,
+    note: 'Кварцевый агломерат: слэбы 12, 20, 30 и 40 мм, кромка со снятой фаской.',
     decors: [
       { n: 'Белый кварц', base: '#eeeeec', pat: 'speckle', acc: '#cfcfcb' }, { n: 'Серый', base: '#9b9c9d', pat: 'speckle', acc: '#c7c8c9' },
       { n: 'Бежевый', base: '#d6c9b0', pat: 'speckle', acc: '#a89a7d' }, { n: 'Чёрный Галакси', base: '#19191b', pat: 'speckle', acc: '#8a8a92' },
@@ -203,7 +203,7 @@ function ctTopT() { return CT.type === 'stone' ? 12 : CT.thick; }
 function ctShape(depth, t) {
   const s = new THREE.Shape();
   s.moveTo(0, 0);
-  if (CT.type === 'stone') {
+  if (CT.type === 'stone' && CT.thick > 12) {
     const h = CT.thick - 12, w = Math.max(10, Math.min(CT.overhang, 30)), r = 3;
     s.lineTo(depth - w, 0); s.lineTo(depth - w, -h); s.lineTo(depth, -h); s.lineTo(depth, t - r);
     s.quadraticCurveTo(depth, t, depth - r, t);
@@ -306,6 +306,23 @@ function ctPlace(holder, r) {
   else if (r.wall === 'right') { holder.rotation.y = -Math.PI / 2; holder.position.set(wallLength, r.baseY, r.start); }
   else holder.position.set(r.start, r.baseY, 0);
 }
+function ctSideApron() {
+  const holder = new THREE.Group();
+  const mat = CT.apronSame ? ctMat : apronMat;
+  modules.forEach(m => {
+    const u = m.userData;
+    if (!u.apron || !isCorner(u.type) || u.wall !== 'back') return;
+    const a0 = u.s + fpOffset(u), a1 = a0 + u.W;
+    const left = (u.side === 'left'), touches = left ? (a0 <= 20) : (a1 >= wallLength - 20);
+    if (!touches) return;
+    const depth = frontDepth(u) + CT.overhang, y = m.userData.Legs_H + m.userData.H + (CT.on ? ctTopT() : 0);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(10, CT.apronH, depth), mat);
+    b.position.set(left ? 5 : wallLength - 5, y + CT.apronH / 2, depth / 2);
+    b.castShadow = true; b.receiveShadow = true; b.raycast = () => {};
+    holder.add(b);
+  });
+  return holder;
+}
 function ctRebuild() {
   modules.forEach(m => { if (m.userData.type === 'wallBoiler') placeModule(m); });
   while (ctGroup.children.length) {
@@ -329,6 +346,7 @@ function ctRebuild() {
       ctGroup.add(ap);
     }
   });
+  ctGroup.add(ctSideApron());
   const info = document.getElementById('ct-info');
   if (info) {
     info.textContent = (CT.on && count)
@@ -341,7 +359,7 @@ let ctLastSig = '', ctLastBuild = 0;
 function ctSignature() {
   return JSON.stringify([CT.on, CT.type, CT.thick, CT.overhang, CT.splash, wallLength, roomDepth,
     CT.apronSame, CT.apronColor, CT.apronH,
-    modules.map(m => { const u = m.userData; return [u.type, u.wall, u.s, u.W, u.fp, u.fpW, u.D, u.T, u.H, u.Legs_H, u.apron]; })]);
+    modules.map(m => { const u = m.userData; return [u.type, u.wall, u.s, u.W, u.fp, u.fpW, u.D, u.T, u.H, u.Legs_H, u.apron, u.side]; })]);
 }
 function ctLoop() {
   requestAnimationFrame(ctLoop);
