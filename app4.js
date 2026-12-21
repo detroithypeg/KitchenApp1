@@ -103,6 +103,7 @@ function costModule(u, P) {
 
   const t = geoType(u.type, u.W);
   if (t === 'dishwasher') { front(W - 4, H - 4); r.handles += 1; }
+  else if (t === 'wallCorner') { shelf(); front(364, H - 4); door(W - 370, H - 4); }
   else if (t === 'sink1') { door(W - 4, H - 4); }
   else if (t === 'wallHood') {
     const dhh = (u.hood === 'flush') ? H - 4 : H - 66;
@@ -245,7 +246,7 @@ function costCalc(P, frontKey, mods, ctInfo, hingeKey, drawerKey, drawerName, hi
 
 // ---- сбор данных со сцены ----
 const DRAWER_PRICE = { blum_antaro: 'drawer_antaro', hettich_atira: 'drawer_atira', boyard_hidden: 'drawer_boyard', hettich_quadro: 'drawer_quadro', boyard_satellite: 'drawer_satellite' };
-const COST_NAMES = { sink1: 'Тумба под мойку (1 фасад)', hob2: 'Тумба под варочную, 2 ящика', hob3: 'Тумба под варочную, 3 ящика', hobDoor: 'Тумба под варочную, распашная', wallBoiler: 'Навесной на столешнице (котёл)', wallHood: 'Навесной со встроенной вытяжкой', dishwasher: 'Посудомоечная машина (фасад)', door1: 'Тумба 1 дверь', door2: 'Тумба 2 двери', drawers2: 'Тумба 2 ящика', drawers3: 'Тумба 3 ящика', corner: 'Угловая тумба', bottle: 'Бутылочница', sink: 'Тумба под мойку', drawerDoor1: 'Тумба ящик + 1 дверь', drawerDoor2: 'Тумба ящик + 2 двери', oven: 'Тумба под духовку', open: 'Открытая секция', tower: 'Пенал: духовка + СВЧ', tallFridge: 'Пенал под холодильник', cargo: 'Пенал-карго', pantry: 'Пенал-кладовая', tallUtility: 'Пенал хозяйственный', tallDrawers: 'Пенал с ящиками', towerOven: 'Пенал под духовку', tallOpen: 'Пенал открытый', wall1: 'Навесной 1 дверь', wall2: 'Навесной 2 двери', wallLift: 'Навесной с подъёмником', wallFold: 'Навесной складной фасад', wallParallel: 'Навесной параллельный подъём', wallPull: 'Навесной выдвижной (iMove)', wallDry: 'Навесной с сушкой', wallGlass: 'Навесной витрина', wallOpen: 'Навесной открытый', mezz: 'Антресоль' };
+const COST_NAMES = { sink1: 'Тумба под мойку (1 фасад)', hob2: 'Тумба под варочную, 2 ящика', hob3: 'Тумба под варочную, 3 ящика', hobDoor: 'Тумба под варочную, распашная', wallBoiler: 'Навесной на столешнице (котёл)', wallHood: 'Навесной со встроенной вытяжкой', dishwasher: 'Посудомоечная машина (фасад)', wallCorner: 'Навесной угловой', door1: 'Тумба 1 дверь', door2: 'Тумба 2 двери', drawers2: 'Тумба 2 ящика', drawers3: 'Тумба 3 ящика', corner: 'Угловая тумба', bottle: 'Бутылочница', sink: 'Тумба под мойку', drawerDoor1: 'Тумба ящик + 1 дверь', drawerDoor2: 'Тумба ящик + 2 двери', oven: 'Тумба под духовку', open: 'Открытая секция', tower: 'Пенал: духовка + СВЧ', tallFridge: 'Пенал под холодильник', cargo: 'Пенал-карго', pantry: 'Пенал-кладовая', tallUtility: 'Пенал хозяйственный', tallDrawers: 'Пенал с ящиками', towerOven: 'Пенал под духовку', tallOpen: 'Пенал открытый', wall1: 'Навесной 1 дверь', wall2: 'Навесной 2 двери', wallLift: 'Навесной с подъёмником', wallFold: 'Навесной складной фасад', wallParallel: 'Навесной параллельный подъём', wallPull: 'Навесной выдвижной (iMove)', wallDry: 'Навесной с сушкой', wallGlass: 'Навесной витрина', wallOpen: 'Навесной открытый', mezz: 'Антресоль' };
 const COST_WALLS = { back: 'задняя стена', left: 'левая стена', right: 'правая стена' };
 const CT_NAMES = { post: 'Столешница постформинг', compact: 'Столешница компакт-плита', stone: 'Столешница искусственный камень', quartz: 'Столешница кварц' };
 

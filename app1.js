@@ -234,7 +234,7 @@ let presentMode = false;
 
 // ---- размещение по стенам, стыковка ----
 const GAP = 60, SNAP = 70, FP_W = 50, TOWER_GAP = 10, FACADE_GAP = 1, HDF_T = 3;
-function isCorner(t) { return t === 'corner'; }
+function isCorner(t) { return t === 'corner' || t === 'wallCorner'; }
 const TALL_TYPES = ['tower', 'tallFridge', 'cargo', 'pantry', 'tallUtility', 'tallDrawers', 'towerOven', 'tallOpen'];
 function glassInfo(u) {
   const g = GLASS_TYPES.find(x => x.id === u.glass) || GLASS_TYPES[0], f = ARISTO_FRAMES.find(x => x.id === u.frame) || ARISTO_FRAMES[0];
@@ -554,6 +554,7 @@ function facadeWidths(u) {
   if (u.type === 'drawerDoor2') { const l = (W - 6) / 2; return [W - 4, l, l]; }
   if (u.type === 'open') return [];
   if (u.type === 'door2' || u.type === 'wall2' || u.type === 'mezz') { const l = (W - 6) / 2; return [l, l]; }
+  if (u.type === 'wallCorner') { const dW = W - 370; return u.side === 'left' ? [364, dW] : [dW, 364]; }
   if (isCorner(u.type)) {
     const dW = Math.min(600, Math.max(350, W - 650));
     return u.side === 'left' ? [W - dW - 6, dW] : [dW, W - dW - 6];
@@ -1297,6 +1298,19 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
     group.add(pv);
     pv.userData = { isOpen: false, targetAngle: 0, openAngle: 1.5, type: 'flap' };
     [fc, liner].forEach(m => { m.userData = { parentPivot: pv }; group.userData.interactiveObjects.push(m); });
+
+  } else if (type === 'wallCorner') {
+    makeBox(W - 2 * T - 2, T, D - 20, bodyMat, T + 1, midShelfY, 0, group);
+    const blindW = 364, doorW = W - blindW - 6, flip = (upperHandle === 'left');
+    if (side === 'left') {
+      makeBox(blindW, H - 4, T, doorMat, 2, Legs_H + 2, Df, group);
+      if (!flip) addDoorLeaf(group, W - 2, Legs_H + 2, -doorW, doorW, H - 4, T, D, -1, -doorW + 18, hy, Math.PI / 2);
+      else addDoorLeaf(group, W - 2 - doorW, Legs_H + 2, 0, doorW, H - 4, T, D, 1, doorW - 18, hy, -Math.PI / 2);
+    } else {
+      makeBox(blindW, H - 4, T, doorMat, doorW + 4, Legs_H + 2, Df, group);
+      if (!flip) addDoorLeaf(group, 2, Legs_H + 2, 0, doorW, H - 4, T, D, 1, doorW - 18, hy, -Math.PI / 2);
+      else addDoorLeaf(group, 2 + doorW, Legs_H + 2, -doorW, doorW, H - 4, T, D, -1, -doorW + 18, hy, Math.PI / 2);
+    }
 
   } else if (type === 'wallHood') {
     const bodyH = 170, bw = W - 2 * T - 4;

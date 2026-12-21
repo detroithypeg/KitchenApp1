@@ -7,8 +7,8 @@ function clearActive(el) {
   el.classList.add('active');
 }
 
-const MODNAMES = { door1: '1 дверь', door2: '2 двери', drawers2: '2 ящика', drawers3: '3 ящика', bottle: 'бутылочница', sink: 'под мойку', sink1: 'под мойку, 1 фасад', hob2: 'под варочную, 2 ящика', hob3: 'под варочную, 3 ящика', hobDoor: 'под варочную, распашной', drawerDoor1: 'ящик + 1 дверь', drawerDoor2: 'ящик + 2 двери', oven: 'под духовку', open: 'открытая секция', corner: 'угловой', tower: 'пенал: духовка + СВЧ', tallFridge: 'пенал под холодильник', cargo: 'пенал-карго', pantry: 'пенал-кладовая', tallUtility: 'пенал хозяйственный', tallDrawers: 'пенал с ящиками', towerOven: 'пенал под духовку', tallOpen: 'пенал открытый', wall1: 'верх, 1 дверь', wall2: 'верх, 2 двери', wallLift: 'верх с подъёмником', wallFold: 'верх складной фасад', wallParallel: 'верх параллельный подъём', wallPull: 'верх выдвижной (iMove)', wallDry: 'верх с сушкой', wallGlass: 'верх витрина', wallOpen: 'верх открытый', wallBoiler: 'верх на столешнице (под котёл)', wallHood: 'верх со встроенной вытяжкой', dishwasher: 'посудомоечная машина', mezz: 'антресоль' };
-const MODRNG = { door1: [300, 600], door2: [600, 1000], bottle: [150, 300], sink: [600, 1200], sink1: [400, 600], hob2: [600, 900], hob3: [600, 900], hobDoor: [600, 900], drawerDoor1: [300, 600], drawerDoor2: [600, 1000], oven: [600, 600], open: [150, 600], corner: [1000, 1230], tower: [600, 600], tallFridge: [600, 600], cargo: [150, 600], pantry: [400, 900], tallUtility: [400, 600], tallDrawers: [300, 900], towerOven: [600, 600], tallOpen: [300, 900], wall1: [300, 600], wall2: [600, 1000], wallLift: [300, 1200], wallFold: [300, 1200], wallParallel: [300, 1200], wallPull: [300, 900], wallDry: [400, 1000], wallGlass: [300, 1000], wallOpen: [150, 1200], wallBoiler: [300, 800], wallHood: [500, 900], dishwasher: [450, 600], mezz: [600, 1200] };
+const MODNAMES = { door1: '1 дверь', door2: '2 двери', drawers2: '2 ящика', drawers3: '3 ящика', bottle: 'бутылочница', sink: 'под мойку', sink1: 'под мойку, 1 фасад', hob2: 'под варочную, 2 ящика', hob3: 'под варочную, 3 ящика', hobDoor: 'под варочную, распашной', drawerDoor1: 'ящик + 1 дверь', drawerDoor2: 'ящик + 2 двери', oven: 'под духовку', open: 'открытая секция', corner: 'угловой', tower: 'пенал: духовка + СВЧ', tallFridge: 'пенал под холодильник', cargo: 'пенал-карго', pantry: 'пенал-кладовая', tallUtility: 'пенал хозяйственный', tallDrawers: 'пенал с ящиками', towerOven: 'пенал под духовку', tallOpen: 'пенал открытый', wall1: 'верх, 1 дверь', wall2: 'верх, 2 двери', wallLift: 'верх с подъёмником', wallFold: 'верх складной фасад', wallParallel: 'верх параллельный подъём', wallPull: 'верх выдвижной (iMove)', wallDry: 'верх с сушкой', wallGlass: 'верх витрина', wallOpen: 'верх открытый', wallBoiler: 'верх на столешнице (под котёл)', wallHood: 'верх со встроенной вытяжкой', dishwasher: 'посудомоечная машина', wallCorner: 'верх угловой', mezz: 'антресоль' };
+const MODRNG = { door1: [300, 600], door2: [600, 1000], bottle: [150, 300], sink: [600, 1200], sink1: [400, 600], hob2: [600, 900], hob3: [600, 900], hobDoor: [600, 900], drawerDoor1: [300, 600], drawerDoor2: [600, 1000], oven: [600, 600], open: [150, 600], corner: [1000, 1230], tower: [600, 600], tallFridge: [600, 600], cargo: [150, 600], pantry: [400, 900], tallUtility: [400, 600], tallDrawers: [300, 900], towerOven: [600, 600], tallOpen: [300, 900], wall1: [300, 600], wall2: [600, 1000], wallLift: [300, 1200], wallFold: [300, 1200], wallParallel: [300, 1200], wallPull: [300, 900], wallDry: [400, 1000], wallGlass: [300, 1000], wallOpen: [150, 1200], wallBoiler: [300, 800], wallHood: [500, 900], dishwasher: [450, 600], wallCorner: [670, 900], mezz: [600, 1200] };
 function canFlip(u) {
   const gt = geoType(u.type, u.W);
   return gt === 'door1' || u.type === 'wall1' || u.type === 'sink1' || u.type === 'drawerDoor1' || u.type === 'tallFridge' || u.type === 'tallUtility' || u.type === 'towerOven' || isCorner(u.type) || (u.type === 'tower' && u.upper !== 'double') || (u.type === 'wallBoiler' && boilerN(u) === 1) || (u.type === 'wallHood' && u.W <= 600);
@@ -34,7 +34,7 @@ function findSpot(m) {
 function addModule(type, defaultW, side) {
   const up = (layerOf({ type }) === 'up');
   const group = new THREE.Group();
-  const UPCFG = { wall1: { D: 320, H: 720, Y: 1400 }, wall2: { D: 320, H: 720, Y: 1400 }, wallLift: { D: 320, H: 720, Y: 1400 }, wallFold: { D: 320, H: 720, Y: 1400 }, wallParallel: { D: 320, H: 480, Y: 1400 }, wallPull: { D: 320, H: 720, Y: 1400 }, wallDry: { D: 320, H: 720, Y: 1400 }, wallGlass: { D: 320, H: 720, Y: 1400 }, wallOpen: { D: 320, H: 720, Y: 1400 }, wallHood: { D: 320, H: 570, Y: 1550 }, mezz: { D: 560, H: 400, Y: 2100 } };
+  const UPCFG = { wall1: { D: 320, H: 720, Y: 1400 }, wall2: { D: 320, H: 720, Y: 1400 }, wallLift: { D: 320, H: 720, Y: 1400 }, wallFold: { D: 320, H: 720, Y: 1400 }, wallParallel: { D: 320, H: 480, Y: 1400 }, wallPull: { D: 320, H: 720, Y: 1400 }, wallDry: { D: 320, H: 720, Y: 1400 }, wallGlass: { D: 320, H: 720, Y: 1400 }, wallOpen: { D: 320, H: 720, Y: 1400 }, wallHood: { D: 320, H: 570, Y: 1550 }, wallCorner: { D: 320, H: 720, Y: 1400 }, mezz: { D: 560, H: 400, Y: 2100 } };
   let c = UPCFG[type];
   if (type === 'wallBoiler') {
     const ups = modules.filter(o => layerOf(o.userData) === 'up' && o.userData.type !== 'wallBoiler' && o.userData.type !== 'mezz');
@@ -946,6 +946,17 @@ function buildWall(type, W, H, D, posX, Y, motion, info) {
       var g2 = AddFrontPanel(gm + 1, Y + 2, posX + W - 2, Y + H - 2, D);
       g2.Name = nm + " правая";
     }
+  } else if (type === "wallCorner") {
+    var cdw = W - 370, cbw = 364, cdr, cbl;
+    if (info === "left") {
+      cbl = AddFrontPanel(posX + 2, Y + 2, posX + 2 + cbw, Y + H - 2, D);
+      cdr = AddFrontPanel(posX + W - 2 - cdw, Y + 2, posX + W - 2, Y + H - 2, D);
+    } else {
+      cdr = AddFrontPanel(posX + 2, Y + 2, posX + 2 + cdw, Y + H - 2, D);
+      cbl = AddFrontPanel(posX + cdw + 4, Y + 2, posX + W - 2, Y + H - 2, D);
+    }
+    cdr.Name = "Фасад верхнего углового (дверь)";
+    cbl.Name = "Фасад верхнего углового (вставка 370)";
   } else if (type === "wallHood") {
     var htele = (info === "telescopic");
     var hy0 = htele ? Y + 62 : Y + 2;
@@ -994,7 +1005,7 @@ function buildWall(type, W, H, D, posX, Y, motion, info) {
   modules.forEach((m) => {
     const u = m.userData;
     if (layerOf(u) === 'up') {
-      const wInfo = (u.type === 'wallBoiler') ? (boilerN(u) + '|' + (u.grille || 'none') + '|' + (u.grilleOn || 'both')) : (u.type === 'wallHood' ? (u.hood || 'telescopic') : glassInfo(u));
+      const wInfo = (u.type === 'wallBoiler') ? (boilerN(u) + '|' + (u.grille || 'none') + '|' + (u.grilleOn || 'both')) : (u.type === 'wallHood' ? (u.hood || 'telescopic') : (u.type === 'wallCorner' ? u.side : glassInfo(u)));
       if (u.fp && u.fp !== 'none') {
         const wx = Math.round(u.s + fpOffset(u)), px2 = (u.fp === 'left') ? wx - fpw(u) : wx + u.W, my = Math.round(mountYOf(u));
         script += `var fpw1 = AddFrontPanel(${px2}, ${my + 2}, ${px2 + fpw(u)}, ${my + u.H - 2}, ${u.D});\nfpw1.Name = \"Вставка ${fpw(u)} (верхний модуль)\";\n`;
@@ -1091,6 +1102,7 @@ function setHood(v) { modUpdate(u => { u.hood = v; }); }
 function setBoilerN(n) { modUpdate(u => { u.facades = n; }); }
 function setBoilerGrille(v) { modUpdate(u => { u.grille = v; }); }
 function setBoilerGrilleOn(v) { modUpdate(u => { u.grilleOn = v; }); }
+function setApronH(v) { $('apron-h').value = v; setApronGlobal(); }
 function setApronGlobal() {
   CT.apronSame = $('apron-same').checked;
   CT.apronMode = $('apron-mode').value;
