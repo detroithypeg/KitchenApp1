@@ -184,11 +184,11 @@ function ctLayout() {
       if (u.apron) r.aprons.push({ x0: xs[0], x1: xs[1], mod: u });
       if (k === 'sink') {
         const ow = Math.min(SINK.w, u.W - 20), cw = ow - SINK.cutPad, cd = SINK.d - SINK.cutPad;
-        const zc = r.depth - SINK.front - SINK.d / 2;
+        const zc = frontDepth(u) + CT.overhang - SINK.front - SINK.d / 2;
         r.cuts.push({ kind: 'sink', mod: u, x0: cx - cw / 2, x1: cx + cw / 2, z0: zc - cd / 2, z1: zc + cd / 2, ow, od: SINK.d, zc, cx, cw, cd });
       } else if (k === 'hob') {
         const cw = Math.min(HOB.cutW, u.W - 20), ow = Math.min(HOB.w, u.W - 10);
-        const zc = r.depth - HOB.front - HOB.d / 2;
+        const zc = frontDepth(u) + CT.overhang - HOB.front - HOB.d / 2;
         r.cuts.push({ kind: 'hob', mod: u, x0: cx - cw / 2, x1: cx + cw / 2, z0: zc - HOB.cutD / 2, z1: zc + HOB.cutD / 2, ow, od: HOB.d, zc, cx, cw, cd: HOB.cutD });
       }
     });
@@ -307,6 +307,7 @@ function ctPlace(holder, r) {
   else holder.position.set(r.start, r.baseY, 0);
 }
 function ctRebuild() {
+  modules.forEach(m => { if (m.userData.type === 'wallBoiler') placeModule(m); });
   while (ctGroup.children.length) {
     const g = ctGroup.children[0];
     g.traverse(o => { if (o.geometry) o.geometry.dispose(); });

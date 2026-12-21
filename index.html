@@ -92,6 +92,18 @@ input[type=number],select{width:100%;padding:12px 14px;border:1px solid rgba(255
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
 .sidebar-left,.sidebar-right,#lift-card,.hint-bar,#load-badge{background:rgba(250,248,244,.96)}}
 @media (max-width:1200px){.sidebar-left{width:260px;padding:14px}.sidebar-right{width:250px;padding:12px}.hint-bar{display:none}}
+
+#module-panel{position:absolute;left:16px;top:16px;width:330px;max-height:calc(100dvh - 100px);overflow-y:auto;z-index:12;border-radius:26px;padding:6px;box-sizing:border-box;-webkit-overflow-scrolling:touch}
+#module-panel::-webkit-scrollbar{width:0}
+body.cat-open #module-panel{left:376px}
+.sidebar-left{bottom:90px}
+.sidebar-right{max-height:calc(100dvh - 100px)}
+#show-left{top:auto;bottom:20px;left:16px}
+#fab-group{position:absolute;right:16px;bottom:16px;z-index:13;display:flex;gap:10px;align-items:center}
+#fab-group .fab-btn{position:static;transform:none;width:54px;height:54px;min-height:54px;padding:0;border-radius:999px;font-size:24px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;margin:0}
+#fab-group #del-fab{background:linear-gradient(180deg,rgba(255,92,80,.95),rgba(220,50,40,.95));color:#fff;border:1px solid rgba(255,255,255,.5);display:none}
+#present-btn{display:flex}
+.modal-table{border-collapse:collapse;width:100%;font-size:12px}.modal-table th,.modal-table td{border-bottom:1px solid rgba(255,255,255,.6);padding:4px 6px;text-align:left}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
@@ -112,7 +124,103 @@ input[type=number],select{width:100%;padding:12px 14px;border:1px solid rgba(255
 <div class="sidebar-left">
   <div class="right-head"><h2>Конструктор кухонь</h2><button class="btn-small" onclick="toggleLeft(false)">Скрыть ✕</button></div>
 
-  <div id="selected-panel" class="selected-box" style="display:none;margin-top:0;margin-bottom:14px;">
+  <h3 style="margin-top:4px;">Добавить модуль</h3>
+  <div class="mat-tabs three" id="cat-tabs">
+    <div class="mat-tab active" id="cat-low" onclick="showCat('low')">Низ</div>
+    <div class="mat-tab" id="cat-up" onclick="showCat('up')">Верх</div>
+    <div class="mat-tab" id="cat-tall" onclick="showCat('tall')">Пеналы</div>
+  </div>
+
+  <div id="catg-low">
+    <details class="acc" name="low-sub" open><summary>Распашные</summary><div class="acc-body">
+      <div class="catalog-grid">
+        <button class="catalog-btn" onclick="addModule('door1', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><circle cx="24" cy="20" r="2" fill="#e8610a"/></svg><div class="btn-text"><span class="btn-title">Тумба 1 дверь</span><span class="btn-sub">300–600 мм</span></div></button>
+        <button class="catalog-btn" onclick="addModule('door2', 800)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="16" y1="2" x2="16" y2="38" stroke-dasharray="1 2"/><circle cx="12" cy="20" r="1.5" fill="#e8610a"/><circle cx="20" cy="20" r="1.5" fill="#e8610a"/></svg><div class="btn-text"><span class="btn-title">Тумба 2 двери</span><span class="btn-sub">600–1000 мм</span></div></button>
+        <button class="catalog-btn" onclick="addModule('sink', 800)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="16" y1="2" x2="16" y2="38" stroke-dasharray="1 2"/><path d="M8 8 h16 v4 h-16 z"/><circle cx="12" cy="24" r="1.5" fill="#e8610a"/><circle cx="20" cy="24" r="1.5" fill="#e8610a"/></svg><div class="btn-text"><span class="btn-title">Тумба под мойку</span><span class="btn-sub">600–1200 мм, без полки</span></div></button>
+        <button class="catalog-btn" onclick="addModule('sink1', 500)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><rect x="8" y="6" width="16" height="8" rx="1"/><circle cx="24" cy="26" r="1.5" fill="#e8610a"/></svg><div class="btn-text"><span class="btn-title">Под мойку, 1 фасад</span><span class="btn-sub">400–600 мм, мойка 450×450</span></div></button>
+        <button class="catalog-btn" onclick="addModule('hobDoor', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><circle cx="10" cy="8" r="2"/><circle cx="22" cy="8" r="2"/><line x1="16" y1="14" x2="16" y2="38"/></svg><div class="btn-text"><span class="btn-title">Под варочную: распашной</span><span class="btn-sub">600–900 мм, без духовки</span></div></button>
+        <button class="catalog-btn" onclick="addModule('hob2', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><circle cx="10" cy="7" r="2"/><circle cx="22" cy="7" r="2"/><line x1="2" y1="22" x2="30" y2="22"/></svg><div class="btn-text"><span class="btn-title">Под варочную: 2 ящика</span><span class="btn-sub">600–900 мм, можно внутренний ящик</span></div></button>
+        <button class="catalog-btn" onclick="addModule('hob3', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><circle cx="10" cy="7" r="2"/><circle cx="22" cy="7" r="2"/><line x1="2" y1="17" x2="30" y2="17"/><line x1="2" y1="28" x2="30" y2="28"/></svg><div class="btn-text"><span class="btn-title">Под варочную: 3 ящика</span><span class="btn-sub">600–900 мм</span></div></button>
+                <button class="catalog-btn" onclick="addModule('corner', 1000, 'left')"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><rect x="18" y="2" width="12" height="36"/><circle cx="20" cy="20" r="1.5" fill="#e8610a"/></svg><div class="btn-text"><span class="btn-title">Угловая тумба</span><span class="btn-sub">1000–1230 мм, глубина 580</span></div></button>
+      </div>
+    </div></details>
+
+    <details class="acc" name="low-sub"><summary>Ящики</summary><div class="acc-body">
+      <div class="catalog-grid">
+        <button class="catalog-btn" onclick="addModule('bottle', 200)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="9" y1="8" x2="9" y2="32"/><line x1="23" y1="8" x2="23" y2="32"/><line x1="9" y1="14" x2="23" y2="14"/><line x1="9" y1="22" x2="23" y2="22"/><line x1="9" y1="30" x2="23" y2="30"/></svg><div class="btn-text"><span class="btn-title">Бутылочница</span><span class="btn-sub">150–300 мм, выдвижная</span></div></button>
+        <button class="catalog-btn" onclick="addModule('drawerDoor1', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="12" x2="30" y2="12"/><line x1="10" y1="7" x2="22" y2="7" stroke-width="1.5"/><circle cx="24" cy="26" r="2" fill="#e8610a"/></svg><div class="btn-text"><span class="btn-title">Ящик + 1 дверь</span><span class="btn-sub">300–600 мм</span></div></button>
+        <button class="catalog-btn" onclick="addModule('drawerDoor2', 800)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="12" x2="30" y2="12"/><line x1="16" y1="12" x2="16" y2="38" stroke-dasharray="1 2"/><line x1="10" y1="7" x2="22" y2="7" stroke-width="1.5"/><circle cx="12" cy="26" r="1.5" fill="#e8610a"/><circle cx="20" cy="26" r="1.5" fill="#e8610a"/></svg><div class="btn-text"><span class="btn-title">Ящик + 2 двери</span><span class="btn-sub">600–1000 мм</span></div></button>
+        <button class="catalog-btn" onclick="addModule('drawers2', 800)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="20" x2="30" y2="20"/><line x1="10" y1="11" x2="22" y2="11" stroke-width="2"/><line x1="10" y1="29" x2="22" y2="29" stroke-width="2"/></svg><div class="btn-text"><span class="btn-title">Тумба 2 ящика</span><span class="btn-sub">300–1200 мм</span></div></button>
+        <button class="catalog-btn" onclick="addModule('drawers3', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="14" x2="30" y2="14"/><line x1="2" y1="26" x2="30" y2="26"/><line x1="11" y1="8" x2="21" y2="8" stroke-width="1.5"/><line x1="11" y1="20" x2="21" y2="20" stroke-width="1.5"/><line x1="11" y1="32" x2="21" y2="32" stroke-width="1.5"/></svg><div class="btn-text"><span class="btn-title">Тумба 3 ящика</span><span class="btn-sub">300–1200 мм</span></div></button>
+      </div>
+    </div></details>
+
+    <details class="acc" name="low-sub"><summary>Техника и открытые</summary><div class="acc-body">
+      <div class="catalog-grid">
+        <button class="catalog-btn" onclick="addModule('oven', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="30" x2="30" y2="30"/><rect x="6" y="8" width="20" height="18" rx="1"/><line x1="9" y1="11" x2="23" y2="11" stroke-width="1.5"/><line x1="11" y1="34" x2="21" y2="34" stroke-width="1.5"/></svg><div class="btn-text"><span class="btn-title">Под духовку</span><span class="btn-sub">600 мм, ящик + ниша 600</span></div></button>
+        <button class="catalog-btn" onclick="addModule('open', 300)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="14" x2="30" y2="14"/><line x1="2" y1="26" x2="30" y2="26"/></svg><div class="btn-text"><span class="btn-title">Открытая секция</span><span class="btn-sub">150–600 мм, 2 полки</span></div></button>
+      </div>
+    </div></details>
+  </div>
+
+  <div id="catg-up" style="display:none;">
+    <details class="acc" name="up-sub" open><summary>Распашные</summary><div class="acc-body">
+      <div class="catalog-grid">
+        <button class="catalog-btn" onclick="addModule('wall1', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="8" width="28" height="24" rx="2"/><circle cx="24" cy="27" r="2" fill="#e8610a"/></svg><div class="btn-text"><span class="btn-title">Навесной 1 дверь</span><span class="btn-sub">300–600 мм, глубина 336</span></div></button>
+        <button class="catalog-btn" onclick="addModule('wall2', 800)"><svg viewBox="0 0 32 40"><rect x="2" y="8" width="28" height="24" rx="2"/><line x1="16" y1="8" x2="16" y2="32" stroke-dasharray="1 2"/><circle cx="12" cy="27" r="1.5" fill="#e8610a"/><circle cx="20" cy="27" r="1.5" fill="#e8610a"/></svg><div class="btn-text"><span class="btn-title">Навесной 2 двери</span><span class="btn-sub">600–1000 мм, глубина 336</span></div></button>
+      </div>
+    </div></details>
+
+    <details class="acc" name="up-sub"><summary>С подъёмниками</summary><div class="acc-body">
+      <div class="catalog-grid">
+        <button class="catalog-btn" onclick="addModule('wallLift', 800)"><svg viewBox="0 0 32 40"><rect x="2" y="8" width="28" height="24" rx="2"/><path d="M4 8 L28 2" stroke-width="2"/><line x1="10" y1="28" x2="22" y2="28" stroke-width="2"/></svg><div class="btn-text"><span class="btn-title">Навесной с подъёмником</span><span class="btn-sub">механизм выбирается, 300–1200 мм</span></div></button>
+        <button class="catalog-btn" onclick="addModule('wallFold', 800)"><svg viewBox="0 0 32 40"><rect x="2" y="8" width="28" height="24" rx="2"/><line x1="2" y1="20" x2="30" y2="20"/><path d="M4 8 L16 3 L28 8" stroke-width="1.5"/></svg><div class="btn-text"><span class="btn-title">Складной фасад</span><span class="btn-sub">2 части; Blum HF, Hettich HF, FREEfold</span></div></button>
+        <button class="catalog-btn" onclick="addModule('wallParallel', 800)"><svg viewBox="0 0 32 40"><rect x="2" y="8" width="28" height="18" rx="2"/><path d="M16 5 V1 M13 3 L16 1 L19 3" stroke-width="1.5"/></svg><div class="btn-text"><span class="btn-title">Параллельный подъём</span><span class="btn-sub">Blum HL, Hettich HL, FREEslide</span></div></button>
+        <button class="catalog-btn" onclick="addModule('wallPull', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="8" width="28" height="24" rx="2"/><path d="M8 36 L24 36 M16 30 V37 M13 34 L16 37 L19 34" stroke-width="1.5"/><line x1="6" y1="16" x2="26" y2="16"/></svg><div class="btn-text"><span class="btn-title">Выдвижной вниз (iMove)</span><span class="btn-sub">Kesseböhmer, полки на фасаде</span></div></button>
+      </div>
+    </div></details>
+
+    <details class="acc" name="up-sub"><summary>Антресоли</summary><div class="acc-body">
+      <div class="catalog-grid">
+        <button class="catalog-btn" onclick="addModule('mezz', 800)"><svg viewBox="0 0 32 40"><rect x="2" y="12" width="28" height="14" rx="2"/><line x1="16" y1="12" x2="16" y2="26" stroke-dasharray="1 2"/><line x1="2" y1="5" x2="30" y2="5"/></svg><div class="btn-text"><span class="btn-title">Антресоль 2 двери</span><span class="btn-sub">600–1200 мм, глубина 576</span></div></button>
+      </div>
+    </div></details>
+  
+    <details class="acc" name="up-sub"><summary>Сушки, витрины, открытые</summary><div class="acc-body">
+      <div class="catalog-grid">
+        <button class="catalog-btn" onclick="addModule('wallDry', 800)"><svg viewBox="0 0 32 40"><rect x="2" y="8" width="28" height="24" rx="2"/><line x1="8" y1="14" x2="8" y2="26"/><line x1="12" y1="14" x2="12" y2="26"/><line x1="16" y1="14" x2="16" y2="26"/><line x1="20" y1="14" x2="20" y2="26"/><line x1="24" y1="14" x2="24" y2="26"/></svg><div class="btn-text"><span class="btn-title">С сушкой для посуды</span><span class="btn-sub">400–1000 мм, решётки + поддон</span></div></button>
+        <button class="catalog-btn" onclick="addModule('wallGlass', 800)"><svg viewBox="0 0 32 40"><rect x="2" y="8" width="28" height="24" rx="2"/><rect x="5" y="11" width="10" height="18" opacity=".5"/><rect x="17" y="11" width="10" height="18" opacity=".5"/></svg><div class="btn-text"><span class="btn-title">Витрина со стеклом</span><span class="btn-sub">300–1000 мм</span></div></button>
+        <button class="catalog-btn" onclick="addModule('wallOpen', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="8" width="28" height="24" rx="2"/><line x1="2" y1="16" x2="30" y2="16"/><line x1="2" y1="24" x2="30" y2="24"/></svg><div class="btn-text"><span class="btn-title">Открытый</span><span class="btn-sub">150–1200 мм, 2 полки</span></div></button>
+        <button class="catalog-btn" onclick="addModule('wallBoiler', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="4" width="28" height="30" rx="2"/><line x1="2" y1="38" x2="30" y2="38"/><line x1="6" y1="28" x2="26" y2="28"/><line x1="6" y1="31" x2="26" y2="31"/></svg><div class="btn-text"><span class="btn-title">Шкаф на столешнице (котёл)</span><span class="btn-sub">300–800 мм, решётка, до 580 мм глубиной</span></div></button>
+      </div>
+    </div></details>
+  </div>
+
+  <div id="catg-tall" style="display:none;">
+    <h3 style="margin-top:4px;">Пеналы</h3>
+    <div class="catalog-grid">
+      <button class="catalog-btn" onclick="addModule('tower', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="14" x2="30" y2="14"/><rect x="6" y="16" width="20" height="5"/><rect x="6" y="23" width="20" height="8"/><line x1="2" y1="32" x2="30" y2="32"/></svg><div class="btn-text"><span class="btn-title">Пенал: духовка + СВЧ</span><span class="btn-sub">600 мм, глубина 576, высота 2000–3000</span></div></button>
+        <button class="catalog-btn" onclick="addModule('tallFridge', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="10" x2="30" y2="10"/><rect x="6" y="14" width="20" height="21" rx="1"/><line x1="24" y1="18" x2="24" y2="26" stroke-width="2"/></svg><div class="btn-text"><span class="btn-title">Под холодильник</span><span class="btn-sub">600 мм, ниша 1780 + антресоль</span></div></button>
+        <button class="catalog-btn" onclick="addModule('towerOven', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="14" x2="30" y2="14"/><rect x="6" y="18" width="20" height="10" rx="1"/><line x1="2" y1="32" x2="30" y2="32"/><line x1="10" y1="35" x2="22" y2="35" stroke-width="1.5"/></svg><div class="btn-text"><span class="btn-title">Под духовку</span><span class="btn-sub">600 мм, 2 ящика + духовка + антресоль</span></div></button>
+        <button class="catalog-btn" onclick="addModule('cargo', 300)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="9" y1="7" x2="9" y2="33"/><line x1="23" y1="7" x2="23" y2="33"/><line x1="9" y1="11" x2="23" y2="11"/><line x1="9" y1="17" x2="23" y2="17"/><line x1="9" y1="23" x2="23" y2="23"/><line x1="9" y1="29" x2="23" y2="29"/></svg><div class="btn-text"><span class="btn-title">Карго</span><span class="btn-sub">150–600 мм, выдвижные корзины</span></div></button>
+        <button class="catalog-btn" onclick="addModule('pantry', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="22" x2="30" y2="22"/><circle cx="24" cy="30" r="1.5" fill="#e8610a"/><circle cx="24" cy="14" r="1.5" fill="#e8610a"/></svg><div class="btn-text"><span class="btn-title">Кладовая</span><span class="btn-sub">400–900 мм, полки + 2 яруса фасадов</span></div></button>
+        <button class="catalog-btn" onclick="addModule('tallDrawers', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="11" x2="30" y2="11"/><line x1="2" y1="20" x2="30" y2="20"/><line x1="2" y1="29" x2="30" y2="29"/><line x1="11" y1="6" x2="21" y2="6" stroke-width="1.5"/><line x1="11" y1="16" x2="21" y2="16" stroke-width="1.5"/><line x1="11" y1="25" x2="21" y2="25" stroke-width="1.5"/><line x1="11" y1="34" x2="21" y2="34" stroke-width="1.5"/></svg><div class="btn-text"><span class="btn-title">С ящиками</span><span class="btn-sub">300–900 мм, 4 ящика</span></div></button>
+        <button class="catalog-btn" onclick="addModule('tallUtility', 450)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="26" x2="30" y2="26"/><line x1="2" y1="12" x2="30" y2="12" stroke-dasharray="2 2"/><circle cx="24" cy="31" r="1.5" fill="#e8610a"/><circle cx="24" cy="19" r="1.5" fill="#e8610a"/></svg><div class="btn-text"><span class="btn-title">Хозяйственный</span><span class="btn-sub">400–600 мм, ниша 1500 для пылесоса, швабры</span></div></button>
+        <button class="catalog-btn" onclick="addModule('tallOpen', 400)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="9" x2="30" y2="9"/><line x1="2" y1="16" x2="30" y2="16"/><line x1="2" y1="23" x2="30" y2="23"/><line x1="2" y1="30" x2="30" y2="30"/></svg><div class="btn-text"><span class="btn-title">Открытый</span><span class="btn-sub">300–900 мм, 6 полок</span></div></button>
+    </div>
+  </div>
+
+  <details class="acc" style="margin-top:6px;"><summary>Помещение</summary><div class="acc-body">
+    <div class="control-group"><label>Ширина стены, мм</label><input type="number" id="room-w" value="3000" min="1500" max="8000" step="50"></div>
+    <div class="control-group"><label>Длина (глубина) комнаты, мм</label><input type="number" id="room-d" value="2500" min="1000" max="8000" step="50"></div>
+    <div class="control-group"><label>Высота потолка, мм</label><input type="number" id="room-h" value="2600" min="2000" max="4000" step="50"></div>
+  </div></details>
+
+  <button class="btn-export" style="margin-top:14px;" onclick="exportFullKitchenToBazis()">Экспорт всей кухни в Базис (.js)</button>
+</div>
+
+<div id="module-panel">
+  <div id="selected-panel" class="selected-box" style="display:none;margin:0;">
     <div class="sel-title" id="sel-title">Настройка модуля</div>
 
     <div class="control-group"><label>Ширина модуля: <span id="val-mod-w">800</span> мм</label><input type="range" id="input-mod-w" min="300" max="1200" step="10" value="800"></div>
@@ -121,8 +229,10 @@ input[type=number],select{width:100%;padding:12px 14px;border:1px solid rgba(255
     <div class="control-group" id="wall-box" style="display:none;">
       <label>Высота шкафа: <span id="val-wall-h">720</span> мм</label>
       <input type="range" id="input-wall-h" min="300" max="1000" step="10" value="720">
+      <div id="wall-y-row">
       <label style="margin-top:12px;">Низ шкафа от пола: <span id="val-wall-y">1400</span> мм</label>
       <input type="range" id="input-wall-y" min="1000" max="2400" step="10" value="1400">
+      </div>
       <div id="glass-box" style="display:none;margin-top:12px;">
         <label>Стекло</label>
         <select id="glass-type" onchange="setGlass(this.value)"></select>
@@ -189,97 +299,45 @@ input[type=number],select{width:100%;padding:12px 14px;border:1px solid rgba(255
     </div>
 
     <div id="opt-row" class="btn-row"><button class="btn-glass sm" id="fp-btn" onclick="cycleFalsePanel()">Вставка 50 мм</button><button class="btn-glass sm" id="hand-btn" onclick="toggleHandleSide()">Ручка →</button></div>
+    <div id="fpw-row" class="control-group" style="display:none;"><label>Ширина вставки: <span id="val-fpw">50</span> мм</label><input type="range" id="input-fpw" min="20" max="150" step="10" value="50" oninput="$('val-fpw').innerText=this.value" onchange="setFpw(this.value)"></div>
+    <div class="control-group"><label>Ручка модуля</label><select id="mod-handle" onchange="setModHandle(this.value)"></select></div>
+
+    <div id="depth-row" class="control-group" style="display:none;"><label>Глубина шкафа: <span id="val-mod-d">320</span> мм (до 580)</label><input type="range" id="input-mod-d" min="200" max="580" step="10" value="320" oninput="$('val-mod-d').innerText=this.value" onchange="setModDepth(this.value)"></div>
+
+    <div id="boiler-box" class="control-group" style="display:none;">
+      <label>Количество фасадов</label>
+      <div class="mat-tabs"><div class="mat-tab" id="bn-1" onclick="setBoilerN(1)">1 фасад</div><div class="mat-tab" id="bn-2" onclick="setBoilerN(2)">2 фасада</div></div>
+      <label style="margin-top:8px;">Вентиляционная решётка (котёл)</label>
+      <select id="boiler-grille" onchange="setBoilerGrille(this.value)"><option value="none">Без решётки</option><option value="full">На весь фасад</option><option value="bottom">Только снизу, высота 100 мм</option></select>
+      <div id="boiler-grille-on-row" style="display:none;margin-top:8px;"><label>Решётка на фасаде</label>
+        <select id="boiler-grille-on" onchange="setBoilerGrilleOn(this.value)"><option value="both">На обоих</option><option value="left">Только на левом</option><option value="right">Только на правом</option></select></div>
+    </div>
+
+    <div id="apron-row" class="control-group" style="display:none;">
+      <label class="check-row" style="margin-top:4px;"><input type="checkbox" id="apron-check" onchange="setApron(this.checked)"><span>Фартук (10 мм) за этим модулем</span></label>
+      <div id="apron-set" style="display:none;font-size:12px;">
+        <label class="check-row" style="font-size:13px;min-height:34px;"><input type="checkbox" id="apron-same" onchange="setApronGlobal()"><span>Цвет как у столешницы</span></label>
+        <div style="display:flex;gap:8px;align-items:center;"><input type="color" id="apron-color" value="#d8d8d4" onchange="setApronGlobal()" style="width:48px;height:34px;padding:0;border:none;"><label style="margin:0;">Высота, мм</label><input type="number" id="apron-h" value="600" min="100" max="1500" step="10" onchange="setApronGlobal()" style="width:80px;"></div>
+        <div style="color:var(--ink2);margin-top:4px;">Цвет и высота общие для всех фартуков.</div>
+      </div>
+    </div>
+
+    <div id="inner-row" class="control-group" style="display:none;"><label class="check-row" style="margin-top:4px;"><input type="checkbox" id="inner-check" onchange="setInner(this.checked)"><span>Внутренний ящик (в нижнем ящике)</span></label></div>
+
+    <div id="drawer-box" class="control-group" style="display:none;">
+      <details class="sub" open><summary>Ящики: система и размеры ▾</summary>
+        <label style="margin-top:6px;">Система ящиков</label><select id="mod-ds" onchange="setModDs(this.value)"></select>
+        <label style="margin-top:8px;">Длина направляющих NL, мм</label><select id="mod-nl" onchange="setModNl(this.value)"></select>
+        <div id="row-metal" style="display:none;margin-top:8px;"><label>Высота ящика</label><select id="mod-dhk" onchange="setModDhk(this.value)"></select></div>
+        <div id="row-wood" style="display:none;margin-top:8px;"><label>Высота царг (внутренняя глубина ящика), мм</label><input type="number" id="mod-dh" min="50" max="500" step="10" onchange="setModDh(this.value)"></div>
+        <div id="row-bt" style="display:none;margin-top:8px;"><label>Толщина дна</label><select id="mod-bt" onchange="setModBt(this.value)"><option value="16">16 мм</option><option value="10">10 мм</option></select></div>
+        <div id="row-sat" style="display:none;margin-top:8px;"><label>Глубина ящика, мм (независимо от NL)</label><input type="number" id="mod-sat" min="150" max="700" step="1" onchange="setModSat(this.value)"></div>
+        <div id="drawer-info" style="font-size:12px;color:var(--ink2);margin-top:8px;line-height:1.4;"></div>
+      </details>
+    </div>
     <button class="btn-delete" onclick="deleteSelectedModule()">Удалить модуль</button>
   </div>
 
-  <h3 style="margin-top:4px;">Добавить модуль</h3>
-  <div class="mat-tabs three" id="cat-tabs">
-    <div class="mat-tab active" id="cat-low" onclick="showCat('low')">Низ</div>
-    <div class="mat-tab" id="cat-up" onclick="showCat('up')">Верх</div>
-    <div class="mat-tab" id="cat-tall" onclick="showCat('tall')">Пеналы</div>
-  </div>
-
-  <div id="catg-low">
-    <details class="acc" name="low-sub" open><summary>Распашные</summary><div class="acc-body">
-      <div class="catalog-grid">
-        <button class="catalog-btn" onclick="addModule('door1', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><circle cx="24" cy="20" r="2" fill="#e8610a"/></svg><div class="btn-text"><span class="btn-title">Тумба 1 дверь</span><span class="btn-sub">300–600 мм</span></div></button>
-        <button class="catalog-btn" onclick="addModule('door2', 800)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="16" y1="2" x2="16" y2="38" stroke-dasharray="1 2"/><circle cx="12" cy="20" r="1.5" fill="#e8610a"/><circle cx="20" cy="20" r="1.5" fill="#e8610a"/></svg><div class="btn-text"><span class="btn-title">Тумба 2 двери</span><span class="btn-sub">600–1000 мм</span></div></button>
-        <button class="catalog-btn" onclick="addModule('sink', 800)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="16" y1="2" x2="16" y2="38" stroke-dasharray="1 2"/><path d="M8 8 h16 v4 h-16 z"/><circle cx="12" cy="24" r="1.5" fill="#e8610a"/><circle cx="20" cy="24" r="1.5" fill="#e8610a"/></svg><div class="btn-text"><span class="btn-title">Тумба под мойку</span><span class="btn-sub">600–1200 мм, без полки</span></div></button>
-        <button class="catalog-btn" onclick="addModule('corner', 1000, 'left')"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><rect x="18" y="2" width="12" height="36"/><circle cx="20" cy="20" r="1.5" fill="#e8610a"/></svg><div class="btn-text"><span class="btn-title">Угловая тумба</span><span class="btn-sub">1000–1230 мм, глубина 580</span></div></button>
-      </div>
-    </div></details>
-
-    <details class="acc" name="low-sub"><summary>Ящики</summary><div class="acc-body">
-      <div class="catalog-grid">
-        <button class="catalog-btn" onclick="addModule('bottle', 200)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="9" y1="8" x2="9" y2="32"/><line x1="23" y1="8" x2="23" y2="32"/><line x1="9" y1="14" x2="23" y2="14"/><line x1="9" y1="22" x2="23" y2="22"/><line x1="9" y1="30" x2="23" y2="30"/></svg><div class="btn-text"><span class="btn-title">Бутылочница</span><span class="btn-sub">150–300 мм, выдвижная</span></div></button>
-        <button class="catalog-btn" onclick="addModule('drawerDoor1', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="12" x2="30" y2="12"/><line x1="10" y1="7" x2="22" y2="7" stroke-width="1.5"/><circle cx="24" cy="26" r="2" fill="#e8610a"/></svg><div class="btn-text"><span class="btn-title">Ящик + 1 дверь</span><span class="btn-sub">300–600 мм</span></div></button>
-        <button class="catalog-btn" onclick="addModule('drawerDoor2', 800)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="12" x2="30" y2="12"/><line x1="16" y1="12" x2="16" y2="38" stroke-dasharray="1 2"/><line x1="10" y1="7" x2="22" y2="7" stroke-width="1.5"/><circle cx="12" cy="26" r="1.5" fill="#e8610a"/><circle cx="20" cy="26" r="1.5" fill="#e8610a"/></svg><div class="btn-text"><span class="btn-title">Ящик + 2 двери</span><span class="btn-sub">600–1000 мм</span></div></button>
-        <button class="catalog-btn" onclick="addModule('drawers2', 800)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="20" x2="30" y2="20"/><line x1="10" y1="11" x2="22" y2="11" stroke-width="2"/><line x1="10" y1="29" x2="22" y2="29" stroke-width="2"/></svg><div class="btn-text"><span class="btn-title">Тумба 2 ящика</span><span class="btn-sub">300–1200 мм</span></div></button>
-        <button class="catalog-btn" onclick="addModule('drawers3', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="14" x2="30" y2="14"/><line x1="2" y1="26" x2="30" y2="26"/><line x1="11" y1="8" x2="21" y2="8" stroke-width="1.5"/><line x1="11" y1="20" x2="21" y2="20" stroke-width="1.5"/><line x1="11" y1="32" x2="21" y2="32" stroke-width="1.5"/></svg><div class="btn-text"><span class="btn-title">Тумба 3 ящика</span><span class="btn-sub">300–1200 мм</span></div></button>
-      </div>
-    </div></details>
-
-    <details class="acc" name="low-sub"><summary>Техника и открытые</summary><div class="acc-body">
-      <div class="catalog-grid">
-        <button class="catalog-btn" onclick="addModule('oven', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="30" x2="30" y2="30"/><rect x="6" y="8" width="20" height="18" rx="1"/><line x1="9" y1="11" x2="23" y2="11" stroke-width="1.5"/><line x1="11" y1="34" x2="21" y2="34" stroke-width="1.5"/></svg><div class="btn-text"><span class="btn-title">Под духовку</span><span class="btn-sub">600 мм, ящик + ниша 600</span></div></button>
-        <button class="catalog-btn" onclick="addModule('open', 300)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="14" x2="30" y2="14"/><line x1="2" y1="26" x2="30" y2="26"/></svg><div class="btn-text"><span class="btn-title">Открытая секция</span><span class="btn-sub">150–600 мм, 2 полки</span></div></button>
-      </div>
-    </div></details>
-  </div>
-
-  <div id="catg-up" style="display:none;">
-    <details class="acc" name="up-sub" open><summary>Распашные</summary><div class="acc-body">
-      <div class="catalog-grid">
-        <button class="catalog-btn" onclick="addModule('wall1', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="8" width="28" height="24" rx="2"/><circle cx="24" cy="27" r="2" fill="#e8610a"/></svg><div class="btn-text"><span class="btn-title">Навесной 1 дверь</span><span class="btn-sub">300–600 мм, глубина 336</span></div></button>
-        <button class="catalog-btn" onclick="addModule('wall2', 800)"><svg viewBox="0 0 32 40"><rect x="2" y="8" width="28" height="24" rx="2"/><line x1="16" y1="8" x2="16" y2="32" stroke-dasharray="1 2"/><circle cx="12" cy="27" r="1.5" fill="#e8610a"/><circle cx="20" cy="27" r="1.5" fill="#e8610a"/></svg><div class="btn-text"><span class="btn-title">Навесной 2 двери</span><span class="btn-sub">600–1000 мм, глубина 336</span></div></button>
-      </div>
-    </div></details>
-
-    <details class="acc" name="up-sub"><summary>С подъёмниками</summary><div class="acc-body">
-      <div class="catalog-grid">
-        <button class="catalog-btn" onclick="addModule('wallLift', 800)"><svg viewBox="0 0 32 40"><rect x="2" y="8" width="28" height="24" rx="2"/><path d="M4 8 L28 2" stroke-width="2"/><line x1="10" y1="28" x2="22" y2="28" stroke-width="2"/></svg><div class="btn-text"><span class="btn-title">Навесной с подъёмником</span><span class="btn-sub">механизм выбирается, 300–1200 мм</span></div></button>
-        <button class="catalog-btn" onclick="addModule('wallFold', 800)"><svg viewBox="0 0 32 40"><rect x="2" y="8" width="28" height="24" rx="2"/><line x1="2" y1="20" x2="30" y2="20"/><path d="M4 8 L16 3 L28 8" stroke-width="1.5"/></svg><div class="btn-text"><span class="btn-title">Складной фасад</span><span class="btn-sub">2 части; Blum HF, Hettich HF, FREEfold</span></div></button>
-        <button class="catalog-btn" onclick="addModule('wallParallel', 800)"><svg viewBox="0 0 32 40"><rect x="2" y="8" width="28" height="18" rx="2"/><path d="M16 5 V1 M13 3 L16 1 L19 3" stroke-width="1.5"/></svg><div class="btn-text"><span class="btn-title">Параллельный подъём</span><span class="btn-sub">Blum HL, Hettich HL, FREEslide</span></div></button>
-        <button class="catalog-btn" onclick="addModule('wallPull', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="8" width="28" height="24" rx="2"/><path d="M8 36 L24 36 M16 30 V37 M13 34 L16 37 L19 34" stroke-width="1.5"/><line x1="6" y1="16" x2="26" y2="16"/></svg><div class="btn-text"><span class="btn-title">Выдвижной вниз (iMove)</span><span class="btn-sub">Kesseböhmer, полки на фасаде</span></div></button>
-      </div>
-    </div></details>
-
-    <details class="acc" name="up-sub"><summary>Антресоли</summary><div class="acc-body">
-      <div class="catalog-grid">
-        <button class="catalog-btn" onclick="addModule('mezz', 800)"><svg viewBox="0 0 32 40"><rect x="2" y="12" width="28" height="14" rx="2"/><line x1="16" y1="12" x2="16" y2="26" stroke-dasharray="1 2"/><line x1="2" y1="5" x2="30" y2="5"/></svg><div class="btn-text"><span class="btn-title">Антресоль 2 двери</span><span class="btn-sub">600–1200 мм, глубина 576</span></div></button>
-      </div>
-    </div></details>
-  
-    <details class="acc" name="up-sub"><summary>Сушки, витрины, открытые</summary><div class="acc-body">
-      <div class="catalog-grid">
-        <button class="catalog-btn" onclick="addModule('wallDry', 800)"><svg viewBox="0 0 32 40"><rect x="2" y="8" width="28" height="24" rx="2"/><line x1="8" y1="14" x2="8" y2="26"/><line x1="12" y1="14" x2="12" y2="26"/><line x1="16" y1="14" x2="16" y2="26"/><line x1="20" y1="14" x2="20" y2="26"/><line x1="24" y1="14" x2="24" y2="26"/></svg><div class="btn-text"><span class="btn-title">С сушкой для посуды</span><span class="btn-sub">400–1000 мм, решётки + поддон</span></div></button>
-        <button class="catalog-btn" onclick="addModule('wallGlass', 800)"><svg viewBox="0 0 32 40"><rect x="2" y="8" width="28" height="24" rx="2"/><rect x="5" y="11" width="10" height="18" opacity=".5"/><rect x="17" y="11" width="10" height="18" opacity=".5"/></svg><div class="btn-text"><span class="btn-title">Витрина со стеклом</span><span class="btn-sub">300–1000 мм</span></div></button>
-        <button class="catalog-btn" onclick="addModule('wallOpen', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="8" width="28" height="24" rx="2"/><line x1="2" y1="16" x2="30" y2="16"/><line x1="2" y1="24" x2="30" y2="24"/></svg><div class="btn-text"><span class="btn-title">Открытый</span><span class="btn-sub">150–1200 мм, 2 полки</span></div></button>
-      </div>
-    </div></details>
-  </div>
-
-  <div id="catg-tall" style="display:none;">
-    <h3 style="margin-top:4px;">Пеналы</h3>
-    <div class="catalog-grid">
-      <button class="catalog-btn" onclick="addModule('tower', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="14" x2="30" y2="14"/><rect x="6" y="16" width="20" height="5"/><rect x="6" y="23" width="20" height="8"/><line x1="2" y1="32" x2="30" y2="32"/></svg><div class="btn-text"><span class="btn-title">Пенал: духовка + СВЧ</span><span class="btn-sub">600 мм, глубина 576, высота 2000–3000</span></div></button>
-        <button class="catalog-btn" onclick="addModule('tallFridge', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="10" x2="30" y2="10"/><rect x="6" y="14" width="20" height="21" rx="1"/><line x1="24" y1="18" x2="24" y2="26" stroke-width="2"/></svg><div class="btn-text"><span class="btn-title">Под холодильник</span><span class="btn-sub">600 мм, ниша 1780 + антресоль</span></div></button>
-        <button class="catalog-btn" onclick="addModule('towerOven', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="14" x2="30" y2="14"/><rect x="6" y="18" width="20" height="10" rx="1"/><line x1="2" y1="32" x2="30" y2="32"/><line x1="10" y1="35" x2="22" y2="35" stroke-width="1.5"/></svg><div class="btn-text"><span class="btn-title">Под духовку</span><span class="btn-sub">600 мм, 2 ящика + духовка + антресоль</span></div></button>
-        <button class="catalog-btn" onclick="addModule('cargo', 300)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="9" y1="7" x2="9" y2="33"/><line x1="23" y1="7" x2="23" y2="33"/><line x1="9" y1="11" x2="23" y2="11"/><line x1="9" y1="17" x2="23" y2="17"/><line x1="9" y1="23" x2="23" y2="23"/><line x1="9" y1="29" x2="23" y2="29"/></svg><div class="btn-text"><span class="btn-title">Карго</span><span class="btn-sub">150–600 мм, выдвижные корзины</span></div></button>
-        <button class="catalog-btn" onclick="addModule('pantry', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="22" x2="30" y2="22"/><circle cx="24" cy="30" r="1.5" fill="#e8610a"/><circle cx="24" cy="14" r="1.5" fill="#e8610a"/></svg><div class="btn-text"><span class="btn-title">Кладовая</span><span class="btn-sub">400–900 мм, полки + 2 яруса фасадов</span></div></button>
-        <button class="catalog-btn" onclick="addModule('tallDrawers', 600)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="11" x2="30" y2="11"/><line x1="2" y1="20" x2="30" y2="20"/><line x1="2" y1="29" x2="30" y2="29"/><line x1="11" y1="6" x2="21" y2="6" stroke-width="1.5"/><line x1="11" y1="16" x2="21" y2="16" stroke-width="1.5"/><line x1="11" y1="25" x2="21" y2="25" stroke-width="1.5"/><line x1="11" y1="34" x2="21" y2="34" stroke-width="1.5"/></svg><div class="btn-text"><span class="btn-title">С ящиками</span><span class="btn-sub">300–900 мм, 4 ящика</span></div></button>
-        <button class="catalog-btn" onclick="addModule('tallUtility', 450)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="26" x2="30" y2="26"/><line x1="2" y1="12" x2="30" y2="12" stroke-dasharray="2 2"/><circle cx="24" cy="31" r="1.5" fill="#e8610a"/><circle cx="24" cy="19" r="1.5" fill="#e8610a"/></svg><div class="btn-text"><span class="btn-title">Хозяйственный</span><span class="btn-sub">400–600 мм, ниша 1500 для пылесоса, швабры</span></div></button>
-        <button class="catalog-btn" onclick="addModule('tallOpen', 400)"><svg viewBox="0 0 32 40"><rect x="2" y="2" width="28" height="36" rx="2"/><line x1="2" y1="9" x2="30" y2="9"/><line x1="2" y1="16" x2="30" y2="16"/><line x1="2" y1="23" x2="30" y2="23"/><line x1="2" y1="30" x2="30" y2="30"/></svg><div class="btn-text"><span class="btn-title">Открытый</span><span class="btn-sub">300–900 мм, 6 полок</span></div></button>
-    </div>
-  </div>
-
-  <details class="acc" style="margin-top:6px;"><summary>Помещение</summary><div class="acc-body">
-    <div class="control-group"><label>Ширина стены, мм</label><input type="number" id="room-w" value="3000" min="1500" max="8000" step="50"></div>
-    <div class="control-group"><label>Длина (глубина) комнаты, мм</label><input type="number" id="room-d" value="2500" min="1000" max="8000" step="50"></div>
-    <div class="control-group"><label>Высота потолка, мм</label><input type="number" id="room-h" value="2600" min="2000" max="4000" step="50"></div>
-  </div></details>
-
-  <button class="btn-export" style="margin-top:14px;" onclick="exportFullKitchenToBazis()">Экспорт всей кухни в Базис (.js)</button>
 </div>
 
 <button id="show-left" onclick="toggleLeft(true)">☰ Модули</button>

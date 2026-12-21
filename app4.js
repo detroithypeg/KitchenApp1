@@ -22,13 +22,12 @@ const PRICE_DEFS = [
     ['handle', 'Ручка', 'шт.', 350],
     ['leg', 'Ножка цоколя', 'шт.', 40],
     ['confirm', 'Евровинт (конфирмат 7х50)', 'шт.', 2.7],
-    ['drawer_ball', 'Ящик: шариковые направляющие (комплект)', 'шт.', 700],
-    ['drawer_tandembox', 'Ящик: Blum TANDEMBOX (комплект)', 'шт.', 5000],
-    ['drawer_legrabox', 'Ящик: Blum LEGRABOX (комплект)', 'шт.', 10000],
-    ['drawer_merivobox', 'Ящик: Blum MERIVOBOX (комплект)', 'шт.', 6000],
-    ['drawer_quadro', 'Ящик: Hettich Quadro V6 скрытого монтажа (направляющие)', 'шт.', 2000],
+    ['drawer_antaro', 'Ящик: Blum TANDEMBOX antaro (комплект)', 'шт.', 4500],
     ['drawer_atira', 'Ящик: Hettich InnoTech Atira (комплект)', 'шт.', 4000],
-    ['drawer_indigo', 'Ящик: Makmart Indigo (комплект)', 'шт.', 3000],
+    ['drawer_boyard', 'Ящик: Boyard Бислайд скрытого монтажа (направляющие)', 'шт.', 1200],
+    ['drawer_quadro', 'Ящик: Hettich Quadro V6 скрытого монтажа (направляющие)', 'шт.', 2000],
+    ['drawer_satellite', 'Ящик: Boyard Satellite шариковые с доводчиком', 'шт.', 900],
+    ['grille', 'Вентиляционная решётка котла (на фасад)', 'шт.', 600],
     ['lift_default', 'Подъёмный механизм (условная цена)', 'шт.', 3000]
   ]],
   ['Столешница', [
@@ -40,6 +39,10 @@ const PRICE_DEFS = [
   ['Витрины', [
     ['glass_m2', 'Стекло или зеркало для витрин (условная цена)', 'м²', 3500],
     ['alu_frame_m', 'Алюминиевый профиль рамки Аристо (условная цена)', 'м.п.', 450]
+  ]],
+  ['Фартук и вырезы', [
+    ['apron_m2', 'Фартук 10 мм (условная цена)', 'м²', 4000],
+    ['ct_cut', 'Вырез в столешнице под мойку или варочную', 'шт.', 1500]
   ]],
   ['Работа и прочее', [
     ['appliances', 'Техника, мойка, смесители (вручную)', 'сумма', 0],
@@ -69,7 +72,7 @@ function costHingeCount(h) { const H = Math.round(h) + 4; return H < 1000 ? 2 : 
 
 function costModule(u, P) {
   const W = u.W, H = u.H, D = u.D, T = u.T, L = u.Legs_H;
-  const r = { body: 0, front: 0, hdf: 0, edgeF: 0, edgeB: 0, hinges: 0, handles: 0, drawers: 0, legs: 0, lift: 0, liftN: 0, confirm: 0, glass: 0, prof: 0 };
+  const r = { body: 0, front: 0, hdf: 0, edgeF: 0, edgeB: 0, hinges: 0, handles: 0, drawers: 0, legs: 0, lift: 0, liftN: 0, confirm: 0, glass: 0, prof: 0, grilles: 0, apron: 0, cuts: 0, drawerKey: DRAWER_PRICE[drawerSysId(u)] || 'drawer_boyard' };
   const a = (w, h) => w * h / 1e6, mm = v => v / 1000;
   const up = (layerOf(u) === 'up');
   const body = (w, h) => { r.body += a(w, h); };
@@ -82,15 +85,8 @@ function costModule(u, P) {
     return (o && o.price > 0) ? o.price : P.lift_default;
   };
   const drawerBox = (frontH) => {
-    const ds = HARDWARE.drawer.find(x => x.id === currentDrawer) || HARDWARE.drawer[0];
-    const boxD = D - 50, boxH = Math.max(80, frontH - 50), boxW = W - 2 * T - 40;
-    body(boxW, boxD);
-    if (ds.style === 'metal') {
-      const sh = Math.min(ds.sideH, frontH - 30);
-      body(boxW - 2 * ds.thk, sh - 10);
-    } else {
-      body(boxD, boxH); body(boxD, boxH); body(boxW - 2 * T, boxH);
-    }
+    const c = drawerCalc(drawerSysId(u), W - 2 * T, D, { nl: u.nl, dh: u.dh, dhk: u.dhk, bt: u.bt, satDepth: u.satDepth, frontH });
+    c.parts.forEach(p => { if (/ХДФ/.test(p.mat)) r.hdf += a(p.w, p.l) * p.qty; else body(p.w, p.l * p.qty); });
     r.drawers += 1; r.handles += 1;
   };
 
@@ -103,8 +99,13 @@ function costModule(u, P) {
   if (!up) { front(W, L, false); r.legs = 4; }
   if (u.fp && u.fp !== 'none') { front(50, H - 4); front(50, L, false); }
 
-  const t = u.type;
-  if (t === 'door1' || t === 'wall1') { shelf(); door(W - 4, H - 4); }
+  const t = geoType(u.type, u.W);
+  if (t === 'sink1') { door(W - 4, H - 4); }
+  else if (t === 'wallBoiler') {
+    const n = boilerN(u), fw = (n === 1) ? W - 4 : (W - 6) / 2, gm = u.grille || 'none';
+    for (let k = 0; k < n; k++) { door(fw, H - 4); if (gm !== 'none' && (n === 1 || (u.grilleOn || 'both') === 'both' || (u.grilleOn === (k === 0 ? 'left' : 'right')))) r.grilles += 1; }
+  }
+  else if (t === 'door1' || t === 'wall1') { shelf(); door(W - 4, H - 4); }
   else if (t === 'door2' || t === 'wall2') { shelf(); const fw = (W - 6) / 2; door(fw, H - 4); door(fw, H - 4); }
   else if (t === 'mezz') { const fw = (W - 6) / 2; door(fw, H - 4); door(fw, H - 4); }
   else if (t === 'wallFold' || t === 'wallParallel') { const m = liftMotion(u); shelf(); if (m === 'fold') { const hf = (H - 7) / 2; front(W - 4, hf); front(W - 4, hf); } else front(W - 4, H - 4); r.handles += 1; r.lift += liftPrice(); r.liftN += 1; }
@@ -133,8 +134,7 @@ function costModule(u, P) {
     shelf(); front(W - 4, 180); drawerBox(180);
     if (t === 'drawerDoor1') door(W - 4, dh); else { const fw = (W - 6) / 2; door(fw, dh); door(fw, dh); }
   } else if (t === 'oven') {
-    const fh = H - 604;
-    body(W - 2 * T, D); edgeB(W - 2 * T); front(W - 4, fh); drawerBox(fh);
+    body(W - 2 * T, D); edgeB(W - 2 * T); front(W - 3, 155); drawerBox(155);
   } else if (t === 'open') {
     shelf(); shelf();
   } else if (t === 'tallFridge') {
@@ -173,24 +173,30 @@ function costModule(u, P) {
       r.lift += liftPrice(); r.liftN += 1;
     }
   }
-  if (typeof u.handleCount === 'number') r.handles = u.handleCount;
+  if (u.inner && t === 'drawers2') { body(W - 2 * T - 80, D - 120); r.drawers += 1; }
+  if (u.apron && typeof CT !== 'undefined') r.apron = (W / 1000) * (CT.apronH / 1000);
+  if (topOf(u) !== 'none') r.cuts = 1;
+  if (typeof u.handleCount === 'number') r.handles = (u.handle === 'none' || (!u.handle && currentHandle === 'none')) ? 0 : u.handleCount;
   if (typeof u.hingeCount === 'number') r.hinges = u.hingeCount;
   return r;
 }
 
 function costCalc(P, frontKey, mods, ctInfo, hingeKey, drawerKey, drawerName, hingeName) {
   hingeKey = hingeKey || 'hinge';
-  drawerKey = drawerKey || 'drawer_ball';
+  drawerKey = drawerKey || 'drawer_boyard';
   const cutF = (frontKey.indexOf('front_panel') === 0);
+  const ctOn = !!(ctInfo && ctInfo.area > 0);
   const w = 1 + P.waste / 100;
-  const tot = { body: 0, front: 0, hdf: 0, edgeF: 0, edgeB: 0, hinges: 0, handles: 0, drawers: 0, legs: 0, lift: 0, liftN: 0, confirm: 0, glass: 0, prof: 0 };
+  const tot = { body: 0, front: 0, hdf: 0, edgeF: 0, edgeB: 0, hinges: 0, handles: 0, drawers: 0, legs: 0, lift: 0, liftN: 0, confirm: 0, glass: 0, prof: 0, grilles: 0, apron: 0, cuts: 0 };
+  const byKey = {};
   const perModule = [];
   mods.forEach(u => {
     const r = costModule(u, P);
     Object.keys(tot).forEach(k => { tot[k] += r[k]; });
+    if (r.drawers) byKey[r.drawerKey] = (byKey[r.drawerKey] || 0) + r.drawers;
     const sum = r.body * w * P.ldsp_body + r.front * w * P[frontKey] + r.hdf * w * P.hdf +
       r.body * P.cut_body + (cutF ? r.front * P.cut_front : 0) + r.hinges * P[hingeKey] + r.handles * P.handle +
-      r.drawers * P[drawerKey] + r.legs * P.leg + r.confirm * P.confirm + r.lift + r.glass * P.glass_m2 + r.prof * P.alu_frame_m;
+      r.drawers * (P[r.drawerKey] || P[drawerKey]) + r.grilles * P.grille + r.apron * P.apron_m2 + (ctOn ? r.cuts * P.ct_cut : 0) + r.legs * P.leg + r.confirm * P.confirm + r.lift + r.glass * P.glass_m2 + r.prof * P.alu_frame_m;
     perModule.push({ u, sum });
   });
   const lines = [
@@ -202,12 +208,18 @@ function costCalc(P, frontKey, mods, ctInfo, hingeKey, drawerKey, drawerName, hi
     ['Фурнитура', 'Петли' + (hingeName ? ': ' + hingeName : ''), tot.hinges, 'шт.', P[hingeKey]],
     ['Фурнитура', 'Евровинты', tot.confirm, 'шт.', P.confirm],
     ['Фурнитура', 'Ручки', tot.handles, 'шт.', P.handle],
-    ['Фурнитура', 'Ящики: ' + (drawerName || 'шариковые направляющие'), tot.drawers, 'шт.', P[drawerKey]],
     ['Фурнитура', 'Ножки', tot.legs, 'шт.', P.leg],
     ['Фурнитура', 'Подъёмные механизмы', tot.liftN, 'шт.', tot.liftN ? tot.lift / tot.liftN : 0],
     ['Материалы', 'Стекло и зеркало витрин', tot.glass, 'м²', P.glass_m2],
     ['Материалы', 'Алюминиевый профиль рамок (Аристо)', tot.prof, 'м.п.', P.alu_frame_m]
   ];
+  Object.keys(byKey).forEach(k => {
+    const sid = Object.keys(DRAWER_PRICE).find(x => DRAWER_PRICE[x] === k), sys = HARDWARE.drawer.find(x => x.id === sid);
+    lines.push(['Фурнитура', 'Ящики: ' + (sys ? sys.brand + ' ' + sys.name : k), byKey[k], 'шт.', P[k]]);
+  });
+  if (tot.grilles) lines.push(['Фурнитура', 'Вентиляционные решётки котла', tot.grilles, 'шт.', P.grille]);
+  if (tot.apron) lines.push(['Столешница', 'Фартук 10 мм', tot.apron, 'м²', P.apron_m2]);
+  if (ctOn && tot.cuts) lines.push(['Столешница', 'Вырезы под мойку и варочную', tot.cuts, 'шт.', P.ct_cut]);
   if (ctInfo && ctInfo.area > 0) {
     if (ctInfo.type === 'post') lines.push(['Столешница', ctInfo.name, ctInfo.len / 1000, 'м.п.', P.ct_post]);
     else lines.push(['Столешница', ctInfo.name + ', длина ' + Math.round(ctInfo.len) + ' мм', ctInfo.area, 'м²', P['ct_' + ctInfo.type]]);
@@ -222,15 +234,16 @@ function costCalc(P, frontKey, mods, ctInfo, hingeKey, drawerKey, drawerName, hi
 // ==/PURE==
 
 // ---- сбор данных со сцены ----
-const COST_NAMES = { door1: 'Тумба 1 дверь', door2: 'Тумба 2 двери', drawers2: 'Тумба 2 ящика', drawers3: 'Тумба 3 ящика', corner: 'Угловая тумба', bottle: 'Бутылочница', sink: 'Тумба под мойку', drawerDoor1: 'Тумба ящик + 1 дверь', drawerDoor2: 'Тумба ящик + 2 двери', oven: 'Тумба под духовку', open: 'Открытая секция', tower: 'Пенал: духовка + СВЧ', tallFridge: 'Пенал под холодильник', cargo: 'Пенал-карго', pantry: 'Пенал-кладовая', tallUtility: 'Пенал хозяйственный', tallDrawers: 'Пенал с ящиками', towerOven: 'Пенал под духовку', tallOpen: 'Пенал открытый', wall1: 'Навесной 1 дверь', wall2: 'Навесной 2 двери', wallLift: 'Навесной с подъёмником', wallFold: 'Навесной складной фасад', wallParallel: 'Навесной параллельный подъём', wallPull: 'Навесной выдвижной (iMove)', wallDry: 'Навесной с сушкой', wallGlass: 'Навесной витрина', wallOpen: 'Навесной открытый', mezz: 'Антресоль' };
+const DRAWER_PRICE = { blum_antaro: 'drawer_antaro', hettich_atira: 'drawer_atira', boyard_hidden: 'drawer_boyard', hettich_quadro: 'drawer_quadro', boyard_satellite: 'drawer_satellite' };
+const COST_NAMES = { sink1: 'Тумба под мойку (1 фасад)', hob2: 'Тумба под варочную, 2 ящика', hob3: 'Тумба под варочную, 3 ящика', hobDoor: 'Тумба под варочную, распашная', wallBoiler: 'Навесной на столешнице (котёл)', door1: 'Тумба 1 дверь', door2: 'Тумба 2 двери', drawers2: 'Тумба 2 ящика', drawers3: 'Тумба 3 ящика', corner: 'Угловая тумба', bottle: 'Бутылочница', sink: 'Тумба под мойку', drawerDoor1: 'Тумба ящик + 1 дверь', drawerDoor2: 'Тумба ящик + 2 двери', oven: 'Тумба под духовку', open: 'Открытая секция', tower: 'Пенал: духовка + СВЧ', tallFridge: 'Пенал под холодильник', cargo: 'Пенал-карго', pantry: 'Пенал-кладовая', tallUtility: 'Пенал хозяйственный', tallDrawers: 'Пенал с ящиками', towerOven: 'Пенал под духовку', tallOpen: 'Пенал открытый', wall1: 'Навесной 1 дверь', wall2: 'Навесной 2 двери', wallLift: 'Навесной с подъёмником', wallFold: 'Навесной складной фасад', wallParallel: 'Навесной параллельный подъём', wallPull: 'Навесной выдвижной (iMove)', wallDry: 'Навесной с сушкой', wallGlass: 'Навесной витрина', wallOpen: 'Навесной открытый', mezz: 'Антресоль' };
 const COST_WALLS = { back: 'задняя стена', left: 'левая стена', right: 'правая стена' };
 const CT_NAMES = { post: 'Столешница постформинг', compact: 'Столешница компакт-плита', stone: 'Столешница искусственный камень', quartz: 'Столешница кварц' };
 
 function costGetKeys() {
   const HK = { generic: 'hinge', blum_clip: 'hinge_blum', hettich_sensys: 'hinge_hettich', hafele_metalla: 'hinge_hafele' };
-  const DK = { generic: 'drawer_ball', blum_tandembox: 'drawer_tandembox', blum_legrabox: 'drawer_legrabox', blum_merivobox: 'drawer_merivobox', hettich_quadro: 'drawer_quadro', hettich_innotech: 'drawer_atira', makmart_indigo: 'drawer_indigo' };
+  const DK = DRAWER_PRICE;
   const dsys = HARDWARE.drawer.find(x => x.id === currentDrawer), hs = HARDWARE.hinge.find(x => x.id === currentHinge);
-  return { frontKey: costFrontType, hingeKey: HK[currentHinge] || 'hinge', hingeName: hs ? hs.name : '', drawerKey: DK[currentDrawer] || 'drawer_ball', drawerName: dsys ? dsys.name : '' };
+  return { frontKey: costFrontType, hingeKey: HK[currentHinge] || 'hinge', hingeName: hs ? hs.name : '', drawerKey: DK[currentDrawer] || 'drawer_boyard', drawerName: dsys ? dsys.name : '' };
 }
 
 function costCollect() {
@@ -241,9 +254,9 @@ function costCollect() {
     ctInfo = { area, len, type: CT.type, name: CT_NAMES[CT.type] };
   }
   const HK = { generic: 'hinge', blum_clip: 'hinge_blum', hettich_sensys: 'hinge_hettich', hafele_metalla: 'hinge_hafele' };
-  const DK = { generic: 'drawer_ball', blum_tandembox: 'drawer_tandembox', blum_legrabox: 'drawer_legrabox', blum_merivobox: 'drawer_merivobox', hettich_quadro: 'drawer_quadro', hettich_innotech: 'drawer_atira', makmart_indigo: 'drawer_indigo' };
+  const DK = DRAWER_PRICE;
   const dsys = HARDWARE.drawer.find(x => x.id === currentDrawer);
-  return costCalc(costPrices, costFrontType, modules.map(m => m.userData), ctInfo, HK[currentHinge] || 'hinge', DK[currentDrawer] || 'drawer_ball', dsys ? dsys.name : '', (HARDWARE.hinge.find(x => x.id === currentHinge) || {}).name);
+  return costCalc(costPrices, costFrontType, modules.map(m => m.userData), ctInfo, HK[currentHinge] || 'hinge', DK[currentDrawer] || 'drawer_boyard', dsys ? dsys.name : '', (HARDWARE.hinge.find(x => x.id === currentHinge) || {}).name);
 }
 
 // ---- форматирование ----
@@ -431,27 +444,15 @@ function mdfBuild() {
   };
 })();
 
-// ---- системы ящиков: свой список ----
+// ---- системы ящиков: выбор по умолчанию ----
 (function drawerSystems() {
-  if (typeof HARDWARE === 'undefined' || typeof fillSelect !== 'function') return;
-  const list = [
-    { id: 'generic', brand: 'Универсальные', name: 'Шариковые направляющие (ЛДСП ящик)', style: 'wood' },
-    { id: 'blum_tandembox', brand: 'Blum', name: 'TANDEMBOX', style: 'metal', sideH: 90, thk: 14, color: 0xe6e6e6 },
-    { id: 'blum_legrabox', brand: 'Blum', name: 'LEGRABOX', style: 'metal', sideH: 80, thk: 13, color: 0x7d8186 },
-    { id: 'blum_merivobox', brand: 'Blum', name: 'MERIVOBOX', style: 'metal', sideH: 90, thk: 13, color: 0xd9d9d9 },
-    { id: 'hettich_quadro', brand: 'Hettich', name: 'Quadro V6 скрытого монтажа (ЛДСП ящик)', style: 'wood' },
-    { id: 'hettich_innotech', brand: 'Hettich', name: 'InnoTech Atira', style: 'metal', sideH: 90, thk: 13, color: 0xe0e0e0 },
-    { id: 'makmart_indigo', brand: 'Makmart', name: 'Indigo', style: 'metal', sideH: 90, thk: 13, color: 0xcfd2d6 }
-  ];
-  HARDWARE.drawer.length = 0;
-  list.forEach(x => HARDWARE.drawer.push(x));
   const sel = document.getElementById('drawer-select');
   if (sel) { sel.innerHTML = ''; fillSelect(sel, HARDWARE.drawer); sel.value = currentDrawer; }
 })();
 
 
 // ===== Проекты: сохранение и загрузка =====
-const PROJ_KEYS = ['glass', 'frame', 'type', 'W', 'H', 'D', 'T', 'Legs_H', 'side', 'wall', 's', 'fp', 'upper', 'upperHandle', 'lift', 'liftH', 'liftMech', 'liftOpen', 'shelves', 'shelfGap', 'shelfStep', 'mountY'];
+const PROJ_KEYS = ['glass', 'frame', 'type', 'W', 'H', 'D', 'T', 'Legs_H', 'side', 'wall', 's', 'fp', 'upper', 'upperHandle', 'lift', 'liftH', 'liftMech', 'liftOpen', 'shelves', 'shelfGap', 'shelfStep', 'mountY', 'apron', 'handle', 'fpW', 'inner', 'ds', 'nl', 'dh', 'dhk', 'bt', 'satDepth', 'facades', 'grille', 'grilleOn'];
 const PROJ_STORE = 'kitchenProjects_v1', PROJ_AUTO = 'kitchenAutosave_v1';
 let projFrontType = 'МДФ Пленка';
 const projSurf = { door: { color: 0xc49a62, decor: null }, body: { color: 0xf1f2f6, decor: null }, hdf: { color: 0xc9b79a, decor: null } };
@@ -703,11 +704,75 @@ document.getElementById('proj-close').onclick = projClose;
   const origPresent = window.setPresent;
   if (typeof origPresent === 'function') {
     window.setPresent = function (on) {
-      costBtn.style.display = on ? 'none' : 'block';
-      projBtn.style.display = on ? 'none' : 'block';
+      fabGroup.style.display = on ? 'none' : 'flex';
+      if (on) cutClose();
       if (on) projClose();
       if (on) costClose();
       return origPresent(on);
     };
   }
 })();
+
+// ===== Раскрой ящиков =====
+function cutRows() {
+  const rows = [];
+  modules.forEach((m, mi) => {
+    const u = m.userData;
+    drawerParts(u).forEach(r => {
+      const sys = HARDWARE.drawer.find(x => x.id === r.sys);
+      r.parts.forEach(p => rows.push({ mod: (mi + 1) + '. ' + (COST_NAMES[u.type] || u.type) + ' ' + u.W + ' мм, ' + (COST_WALLS[u.wall] || ''), drawer: r.drawer, front: r.frontH, sys: sys ? sys.brand + ' ' + sys.name : r.sys, nl: r.nl, part: p.name, qty: p.qty, w: p.w, l: p.l, mat: p.mat, warn: r.warn }));
+    });
+  });
+  return rows;
+}
+const cutModal = document.createElement('div');
+cutModal.id = 'cut-modal';
+cutModal.style.cssText = costModal.style.cssText;
+cutModal.innerHTML = `
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
+    <h2 style="margin:0;">Раскрой ящиков</h2>
+    <div style="display:flex;gap:8px;"><button class="btn-small" id="cut-csv">Скачать CSV</button><button class="btn-small" id="cut-close">Закрыть ✕</button></div>
+  </div>
+  <div id="cut-body" style="overflow:auto;flex:1;min-height:0;-webkit-overflow-scrolling:touch;"></div>`;
+document.body.appendChild(cutModal);
+function cutRender() {
+  const rows = cutRows(), body = document.getElementById('cut-body');
+  if (!rows.length) { body.innerHTML = '<div style="padding:12px;color:#555;">В проекте нет модулей с ящиками.</div>'; return; }
+  let html = '<table class="modal-table"><tr><th>Модуль</th><th>Ящик</th><th>Система, NL</th><th>Деталь</th><th>Шт.</th><th>Размер, мм</th><th>Материал</th></tr>';
+  rows.forEach(r => {
+    html += '<tr><td>' + r.mod + '</td><td>' + r.drawer + ' (фасад ' + r.front + ')</td><td>' + r.sys + ', NL ' + r.nl + '</td><td>' + r.part + '</td><td>' + r.qty + '</td><td>' + r.w + ' × ' + r.l + '</td><td>' + r.mat + '</td></tr>';
+    if (r.warn) html += '<tr><td colspan="7" style="color:#b00;">⚠ ' + r.warn + '</td></tr>';
+  });
+  html += '</table><div style="font-size:11px;color:#555;margin-top:8px;">Внутренние ящики (если включены) в раскрой не входят. Для Blum antaro и Hettich Atira указана ЛДСП задняя стенка и дно; размеры дна и стенок записаны как «ширина × длина».</div>';
+  body.innerHTML = html;
+}
+function cutOpen() { cutRender(); cutModal.style.display = 'flex'; }
+function cutClose() { cutModal.style.display = 'none'; }
+document.getElementById('cut-close').onclick = cutClose;
+document.getElementById('cut-csv').onclick = () => {
+  const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+  let csv = '\ufeff' + ['Модуль', 'Ящик', 'Фасад, мм', 'Система', 'NL', 'Деталь', 'Шт.', 'Ширина', 'Длина', 'Материал'].map(q).join(';') + '\n';
+  cutRows().forEach(r => { csv += [r.mod, r.drawer, r.front, r.sys, r.nl, r.part, r.qty, r.w, r.l, r.mat].map(q).join(';') + '\n'; });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'raskroy_yashchikov.csv';
+  a.click();
+};
+
+// ===== Кнопки справа внизу =====
+const fabGroup = document.createElement('div');
+fabGroup.id = 'fab-group';
+(function buildFab() {
+  const del = document.createElement('button');
+  del.id = 'del-fab'; del.className = 'btn-small fab-btn'; del.textContent = '🗑'; del.title = 'Удалить выбранный модуль';
+  del.onclick = () => deleteSelectedModule();
+  const rk = document.createElement('button');
+  rk.className = 'btn-small fab-btn'; rk.textContent = '📐'; rk.title = 'Раскрой ящиков'; rk.onclick = cutOpen;
+  const present = document.getElementById('present-btn');
+  [[costBtn, '💰', 'Смета'], [projBtn, '💾', 'Проекты'], [present, '👁', 'Показ клиенту']].forEach(([el, icon, title]) => {
+    el.className = 'btn-small fab-btn'; el.style.cssText = ''; el.textContent = icon; el.title = title;
+  });
+  [del, rk, costBtn, projBtn, present].forEach(el => fabGroup.appendChild(el));
+  document.body.appendChild(fabGroup);
+})();
+
