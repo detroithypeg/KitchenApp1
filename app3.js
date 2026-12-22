@@ -55,7 +55,7 @@ scene.add(ctGroup);
 function ctDecorList() {
   const T = CT_TYPES[CT.type];
   const files = (typeof CT_DECORS !== 'undefined') ? CT_DECORS.filter(d => d.type === CT.type) : [];
-  const list = T.decors.concat(files.map(d => ({ n: d.name, base: d.color || '#cccccc', pat: 'file', file: d.file, scaleMm: d.scaleMm })));
+  const list = T.decors.concat(files.map(d => ({ n: d.name, base: d.color || '#cccccc', pat: 'file', file: d.file, thumb: d.thumb, scaleMm: d.scaleMm })));
   if (CT.custom) list.push(CT.custom);
   return list;
 }
@@ -123,13 +123,15 @@ function ctApplyLook() {
   } else if (d.pat === 'file' || d.pat === 'custom') {
     setSurface(ctMat, d.base);
     const url = (d.pat === 'custom') ? d.url : 'textures/countertops/' + encodeURI(d.file);
-    new THREE.TextureLoader().load(url, (tex) => {
+    const useTex = (tex) => {
       if (id !== ctApplyId) return;
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
       tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
       ctSetRepeat(tex);
       setSurface(ctMat, 0xffffff, tex);
-    }, undefined, () => {});
+    };
+    if (ctTexCache[url]) useTex(ctTexCache[url]);
+    else new THREE.TextureLoader().load(url, (tex) => { ctTexCache[url] = tex; useTex(tex); }, undefined, () => {});
   } else {
     const tex = ctMakeTexture(d);
     ctSetRepeat(tex);
@@ -447,7 +449,7 @@ function ctRenderUI() {
     const s = document.createElement('div');
     s.className = 'color-circle' + (i === Math.min(CT.decor, list.length - 1) ? ' active' : '');
     s.title = d.n;
-    if (d.pat === 'file') s.style.background = `${d.base} url("textures/countertops/${encodeURI(d.file)}") center/cover`;
+    if (d.pat === 'file') s.style.background = d.thumb ? `${d.base} url("textures/countertops/${encodeURI(d.thumb)}") center/cover` : d.base;
     else if (d.pat === 'custom') s.style.background = `url("${d.url}") center/cover`;
     else s.style.background = d.base;
     s.onclick = () => ctSetDecor(i);

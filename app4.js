@@ -109,7 +109,7 @@ function costModule(u, P) {
   else if (t === 'wallHood') {
     const dhh = (u.hood === 'flush') ? H - 4 : H - 66;
     if (W <= 600) door(W - 4, dhh); else { const fw = (W - 6) / 2; door(fw, dhh); door(fw, dhh); }
-    if (u.hood === 'flush') r.hoodF = 1; else r.hoodT = 1;
+    if (u.hoodCost) { if (u.hood === 'flush') r.hoodF = 1; else r.hoodT = 1; }
   }
   else if (t === 'wallBoiler') {
     const n = boilerN(u), fw = (n === 1) ? W - 4 : (W - 6) / 2, gm = u.grille || 'none';
@@ -464,7 +464,7 @@ function mdfBuild() {
 
 
 // ===== Проекты: сохранение и загрузка =====
-const PROJ_KEYS = ['glass', 'frame', 'type', 'W', 'H', 'D', 'T', 'Legs_H', 'side', 'wall', 's', 'fp', 'upper', 'upperHandle', 'lift', 'liftH', 'liftMech', 'liftOpen', 'shelves', 'shelfGap', 'shelfStep', 'mountY', 'apron', 'handle', 'fpW', 'inner', 'ds', 'nl', 'dh', 'dhk', 'bt', 'satDepth', 'facades', 'grille', 'grilleOn', 'hood', 'dwHandle'];
+const PROJ_KEYS = ['glass', 'frame', 'type', 'W', 'H', 'D', 'T', 'Legs_H', 'side', 'wall', 's', 'fp', 'upper', 'upperHandle', 'lift', 'liftH', 'liftMech', 'liftOpen', 'shelves', 'shelfGap', 'shelfStep', 'mountY', 'apron', 'handle', 'fpW', 'inner', 'ds', 'nl', 'dh', 'dhk', 'bt', 'satDepth', 'facades', 'grille', 'grilleOn', 'hood', 'hoodCost', 'dwHandle'];
 const PROJ_STORE = 'kitchenProjects_v1', PROJ_AUTO = 'kitchenAutosave_v1';
 let projFrontType = 'МДФ Пленка';
 const projSurf = { door: { color: 0xc49a62, decor: null }, body: { color: 0xf1f2f6, decor: null }, hdf: { color: 0xc9b79a, decor: null } };
@@ -788,3 +788,128 @@ fabGroup.id = 'fab-group';
   document.body.appendChild(fabGroup);
 })();
 
+// ================= v8.16: отмена/повтор, копирование, проверка, отчёт =================
+const UH = { undo: [], redo: [], last: null, prev: null, busy: false };
+function uhSnap() {
+  return JSON.stringify(modules.map(g => { const o = {}; PROJ_KEYS.forEach(k => { if (g.userData[k] !== undefined) o[k] = g.userData[k]; }); return o; }));
+}
+function uhRestore(str) {
+  UH.busy = true;
+  try {
+    const arr = JSON.parse(str);
+    modules.slice().forEach(m => scene.remove(m));
+    modules.length = 0;
+    selectModule(null);
+    arr.forEach(u => {
+      const g = new THREE.Group();
+      Object.assign(g.userData, u);
+      buildModuleGeometry(g, u.type, u.W, u.H, u.D, u.T, u.Legs_H);
+      placeModule(g);
+      scene.add(g);
+      modules.push(g);
+    });
+    UH.last = uhSnap(); UH.prev = UH.last;
+  } finally { UH.busy = false; }
+}
+function uhFlush() {
+  const cur = uhSnap();
+  if (UH.last !== null && cur !== UH.last) { UH.undo.push(UH.last); if (UH.undo.length > 60) UH.undo.shift(); UH.redo.length = 0; }
+  UH.last = cur; UH.prev = cur;
+}
+function uhUndo() { if (UH.busy) return; uhFlush(); if (!UH.undo.length) return; UH.redo.push(UH.last); uhRestore(UH.undo.pop()); uhButtons(); }
+function uhRedo() { if (UH.busy) return; uhFlush(); if (!UH.redo.length) return; UH.undo.push(UH.last); uhRestore(UH.redo.pop()); uhButtons(); }
+const uhBtnU = document.createElement('button'), uhBtnR = document.createElement('button'), dupBtn = document.createElement('button'), repBtn = document.createElement('button');
+[[uhBtnU, '↶', 'Отменить', uhUndo], [uhBtnR, '↷', 'Повторить', uhRedo], [dupBtn, '⧉', 'Копировать выбранный модуль', () => duplicateSelected()], [repBtn, '📄', 'Отчёт для клиента (печать / PDF)', () => reportOpen()]].forEach(([b, t, ti, fn]) => {
+  b.className = 'btn-small fab-btn'; b.textContent = t; b.title = ti; b.onclick = fn; fabGroup.appendChild(b);
+});
+function uhButtons() { uhBtnU.style.opacity = UH.undo.length ? 1 : 0.4; uhBtnR.style.opacity = UH.redo.length ? 1 : 0.4; }
+setInterval(() => {
+  if (UH.busy) return;
+  try {
+    const cur = uhSnap();
+    if (UH.last === null) { UH.last = cur; UH.prev = cur; uhButtons(); return; }
+    if (cur === UH.prev && cur !== UH.last) { UH.undo.push(UH.last); if (UH.undo.length > 60) UH.undo.shift(); UH.redo.length = 0; UH.last = cur; }
+    UH.prev = cur;
+    uhButtons();
+  } catch (e) {}
+}, 600);
+
+function duplicateSelected() {
+  if (!selectedModule) { alert('Сначала выберите модуль, который нужно скопировать.'); return; }
+  let n = parseInt(prompt('Сколько копий добавить рядом?', '1'), 10);
+  if (!(n >= 1)) return;
+  n = Math.min(n, 20);
+  let src = selectedModule.userData, g = null;
+  for (let i = 0; i < n; i++) {
+    const o = {};
+    PROJ_KEYS.forEach(k => { if (src[k] !== undefined) o[k] = JSON.parse(JSON.stringify(src[k])); });
+    o.s = src.s + src.W + (src.fp === 'right' ? fpw(src) : 0) + (o.fp === 'left' ? fpw(o) : 0);
+    if (o.wall === 'back' && o.s + o.W > wallLength + 1) { alert('Копия не помещается на стену. Добавлено копий: ' + i + '.'); break; }
+    g = new THREE.Group();
+    Object.assign(g.userData, o);
+    buildModuleGeometry(g, o.type, o.W, o.H, o.D, o.T, o.Legs_H);
+    placeModule(g);
+    scene.add(g);
+    modules.push(g);
+    src = g.userData;
+  }
+  if (g) { try { selectModule(g); } catch (e) {} }
+}
+
+function kitchenCheck() {
+  const out = [], list = modules.map(m => m.userData);
+  const name = u => (COST_NAMES[u.type] || u.type) + ' ' + u.W + ' мм';
+  const box = u => {
+    const a = u.s - (u.fp === 'left' ? fpw(u) : 0), b = u.s + u.W + (u.fp === 'right' ? fpw(u) : 0);
+    const up = layerOf(u) === 'up';
+    const y0 = up ? (u.mountY || 0) : 0, y1 = up ? y0 + u.H : (u.Legs_H || 0) + u.H;
+    return { a, b, y0, y1 };
+  };
+  list.forEach((u, i) => {
+    const bi = box(u);
+    if (u.wall === 'back' && bi.b > wallLength + 1) out.push(name(u) + ' выходит за заднюю стену на ' + Math.round(bi.b - wallLength) + ' мм.');
+    if (layerOf(u) === 'up' && bi.y1 > roomHeight + 1) out.push(name(u) + ' выше потолка.');
+    for (let j = i + 1; j < list.length; j++) {
+      const v = list[j];
+      if (v.wall !== u.wall) continue;
+      const bj = box(v);
+      const ox = Math.min(bi.b, bj.b) - Math.max(bi.a, bj.a), oy = Math.min(bi.y1, bj.y1) - Math.max(bi.y0, bj.y0);
+      if (ox > 5 && oy > 20) out.push(name(u) + ' и ' + name(v) + ' пересекаются на ' + Math.round(ox) + ' мм.');
+    }
+  });
+  return out.slice(0, 12);
+}
+const _exportOrig = exportFullKitchenToBazis;
+exportFullKitchenToBazis = function () {
+  let probs = [];
+  try { probs = kitchenCheck(); } catch (e) {}
+  if (probs.length && !confirm('Перед экспортом найдены замечания:\n\n- ' + probs.join('\n- ') + '\n\nВсё равно экспортировать?')) return;
+  return _exportOrig.apply(this, arguments);
+};
+
+function reportOpen() {
+  if (!modules.length) { alert('Сначала добавьте модули.'); return; }
+  let img = '';
+  try { renderer.render(scene, camera); img = renderer.domElement.toDataURL('image/jpeg', 0.88); } catch (e) {}
+  let res = null;
+  try { res = costCollect(); } catch (e) {}
+  const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const rows = modules.map((m, i) => { const u = m.userData; return '<tr><td>' + (i + 1) + '</td><td>' + esc(COST_NAMES[u.type] || u.type) + '</td><td>' + u.W + ' × ' + u.H + ' × ' + u.D + '</td><td>' + esc(COST_WALLS[u.wall] || '') + '</td></tr>'; }).join('');
+  const ctRow = (typeof CT !== 'undefined' && CT.on) ? '<p>Столешница: ' + esc(CT_NAMES[CT.type] || CT.type) + ', ' + CT.thick + ' мм</p>' : '';
+  const html = '<!doctype html><html><head><meta charset="utf-8"><title>Кухня — предложение</title><style>body{font:14px Arial,sans-serif;margin:24px;color:#222}h1{font-size:22px;margin:0 0 4px}img{max-width:100%;border-radius:8px;margin:12px 0}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:6px 8px;text-align:left}.p{font-size:20px;font-weight:700;margin:14px 0}.s{color:#777;font-size:12px}@media print{button{display:none}}</style></head><body>' +
+    '<button onclick="window.print()" style="padding:10px 16px;margin-bottom:12px">Печать / сохранить в PDF</button><h1>Кухня: ' + esc(projName || 'проект') + '</h1><div class="s">' + new Date().toLocaleDateString('ru-RU') + '</div>' +
+    '<p>Помещение: ' + wallLength + ' × ' + roomDepth + ' мм, высота ' + roomHeight + ' мм</p>' + (img ? '<img src="' + img + '">' : '') + ctRow +
+    '<table><tr><th>№</th><th>Модуль</th><th>Ш × В × Г, мм</th><th>Стена</th></tr>' + rows + '</table>' +
+    (res ? '<div class="p">Ориентировочная стоимость: ' + costFmt(res.price) + '</div>' : '') +
+    '<div class="s">Расчёт ориентировочный, окончательная цена после замера и подтверждения комплектации.</div></body></html>';
+  const w = window.open('', '_blank');
+  if (!w) { alert('Браузер заблокировал новое окно. Разрешите всплывающие окна для этого сайта.'); return; }
+  w.document.open(); w.document.write(html); w.document.close();
+}
+
+setTimeout(() => {
+  try {
+    const a = projAutoGet();
+    if (a && a.modules && a.modules.length && !modules.length && confirm('Найден автосохранённый проект (' + projFmtDate(a.saved) + ', модулей: ' + a.modules.length + '). Восстановить?')) { projApply(a); UH.last = null; }
+  } catch (e) {}
+}, 900);

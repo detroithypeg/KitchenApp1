@@ -34,7 +34,7 @@ function findSpot(m) {
 function addModule(type, defaultW, side) {
   const up = (layerOf({ type }) === 'up');
   const group = new THREE.Group();
-  const UPCFG = { wall1: { D: 320, H: 720, Y: 1400 }, wall2: { D: 320, H: 720, Y: 1400 }, wallLift: { D: 320, H: 720, Y: 1400 }, wallFold: { D: 320, H: 720, Y: 1400 }, wallParallel: { D: 320, H: 480, Y: 1400 }, wallPull: { D: 320, H: 720, Y: 1400 }, wallDry: { D: 320, H: 720, Y: 1400 }, wallGlass: { D: 320, H: 720, Y: 1400 }, wallOpen: { D: 320, H: 720, Y: 1400 }, wallHood: { D: 320, H: 570, Y: 1550 }, wallCorner: { D: 320, H: 720, Y: 1400 }, wallCorner2: { D: 320, H: 720, Y: 1400 }, mezz: { D: 560, H: 400, Y: 2100 } };
+  const UPCFG = { wall1: { D: 300, H: 720, Y: 1400 }, wall2: { D: 300, H: 720, Y: 1400 }, wallLift: { D: 300, H: 720, Y: 1400 }, wallFold: { D: 300, H: 720, Y: 1400 }, wallParallel: { D: 300, H: 480, Y: 1400 }, wallPull: { D: 300, H: 720, Y: 1400 }, wallDry: { D: 300, H: 720, Y: 1400 }, wallGlass: { D: 300, H: 720, Y: 1400 }, wallOpen: { D: 300, H: 720, Y: 1400 }, wallHood: { D: 300, H: 570, Y: 1550 }, wallCorner: { D: 300, H: 720, Y: 1400 }, wallCorner2: { D: 300, H: 720, Y: 1400 }, mezz: { D: 560, H: 400, Y: 2100 } };
   let c = UPCFG[type];
   if (c && (type === 'wallCorner' || type === 'wallCorner2' || type === 'wallHood' || type === 'wallDry')) {
     const ref = modules.find(o => /^(wall1|wall2|wallOpen|wallGlass|wallLift|wallFold)$/.test(o.userData.type));
@@ -43,7 +43,7 @@ function addModule(type, defaultW, side) {
   if (type === 'wallBoiler') {
     const ups = modules.filter(o => layerOf(o.userData) === 'up' && o.userData.type !== 'wallBoiler' && o.userData.type !== 'mezz');
     const topLine = ups.length ? Math.max(...ups.map(o => o.userData.mountY + o.userData.H)) : 2120;
-    const dRef = ups.length ? ups[0].userData.D : 320;
+    const dRef = ups.length ? ups[0].userData.D : 300;
     c = { D: dRef, H: Math.max(300, Math.min(1300, Math.round((topLine - boilerY()) / 10) * 10)), Y: 0 };
   }
   Object.assign(group.userData, { side: side || 'left', wall: 'back', s: 0, fp: 'none', liftMech: ({ wallFold: 'blum_hf', wallParallel: 'blum_hl' })[type] || 'none', mountY: c ? Math.min(c.Y, roomHeight - c.H) : 0 });
@@ -89,7 +89,7 @@ function rebuildSel() {
 function setGlass(id) { if (!selectedModule || selectedModule.userData.type !== 'wallGlass') return; selectedModule.userData.glass = id; rebuildSel(); }
 function setGlassFrame(id) { if (!selectedModule || selectedModule.userData.type !== 'wallGlass') return; selectedModule.userData.frame = id; rebuildSel(); }
 const WALL_MECH_KIND = { wallLift: 1, wallFold: 1, wallParallel: 1 };
-const MOTION_NAMES = { flap: 'откидывается вверх', upover: 'уходит вверх и назад над шкафом', parallel: 'поднимается параллельно шкафу', fold: 'складывается пополам вверх' };
+const MOTION_NAMES = { flap: 'откидывается вверх', upover: 'откидывается вверх над шкафом', parallel: 'поднимается параллельно шкафу', fold: 'складывается пополам вверх' };
 function fillWallMech(type, cur) {
   const sel = $('wall-mech');
   sel.innerHTML = '';
@@ -643,6 +643,7 @@ window.addEventListener('pointerup', (e) => {
     };
     d.isOpen = !d.isOpen;
     setT(d);
+    if (d.inner) { d.inner.isOpen = false; setT(d.inner); }
     if (d.linked) d.linked.forEach(l => { l.isOpen = d.isOpen; setT(l); });
   }
   drag = null;
@@ -1116,6 +1117,7 @@ function setApron(on) {
 function setInner(on) { modUpdate(u => { u.inner = !!on; }); }
 function setModDepth(v) { modUpdate(u => { u.D = parseInt(v); }); }
 function setDwHandle(v) { modUpdate(u => { u.dwHandle = v; }); }
+function setHoodCost(v) { modUpdate(u => { u.hoodCost = !!v; }); }
 function setHood(v) { modUpdate(u => { u.hood = v; }); }
 function setBoilerN(n) { modUpdate(u => { u.facades = n; }); }
 function setBoilerGrille(v) { modUpdate(u => { u.grille = v; }); }
@@ -1167,7 +1169,7 @@ function updateExtraUI(mod) {
   $('dw-box').style.display = (type === 'dishwasher') ? 'block' : 'none';
   if (type === 'dishwasher') $('dw-handle').value = u.dwHandle || 'middle';
   $('hood-box').style.display = (type === 'wallHood') ? 'block' : 'none';
-  if (type === 'wallHood') $('hood-type').value = u.hood || 'telescopic';
+  if (type === 'wallHood') { $('hood-type').value = u.hood || 'telescopic'; $('hood-cost').checked = !!u.hoodCost; }
   const isB = (type === 'wallBoiler');
   $('boiler-box').style.display = isB ? 'block' : 'none';
   $('depth-row').style.display = isB ? 'block' : 'none';

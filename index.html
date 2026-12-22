@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>Конструктор кухонь v8.12</title>
+<title>Конструктор кухонь v8.17</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#d35400">
 <link rel="icon" href="icon-192.png">
@@ -316,7 +316,8 @@ body.cat-open #module-panel{left:376px}
     <div id="hood-box" class="control-group" style="display:none;">
       <label>Тип вытяжки</label>
       <select id="hood-type" onchange="setHood(this.value)"><option value="telescopic">Телескопическая (выдвижная панель)</option><option value="flush">Врезная (полновстраиваемая)</option></select>
-      <div style="font-size:12px;color:var(--ink2);margin-top:6px;">Рекомендуемое расстояние от столешницы до низа вытяжки 650–750 мм. Корпус внутри шкафа высотой около 170 мм, шкаф глубиной от 300 мм.</div>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:8px;"><input type="checkbox" id="hood-cost" onchange="setHoodCost(this.checked)"> Учитывать вытяжку в смете</label>
+<div style="font-size:12px;color:var(--ink2);margin-top:6px;">Рекомендуемое расстояние от столешницы до низа вытяжки 650–750 мм. Корпус внутри шкафа высотой около 170 мм, шкаф глубиной от 300 мм.</div>
     </div>
 
     <div id="boiler-box" class="control-group" style="display:none;">
@@ -463,10 +464,10 @@ window.addEventListener('error', function (e) {
   b.textContent += (e.message || 'ошибка') + ' [' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ']\n';
 });
 </script>
-<script src="app1.js?v=8.12"></script>
-<script src="app2.js?v=8.12"></script>
-<script src="app3.js?v=8.12"></script>
-<script src="app4.js?v=8.12"></script>
+<script src="app1.js?v=8.17"></script>
+<script src="app2.js?v=8.17"></script>
+<script src="app3.js?v=8.17"></script>
+<script src="app4.js?v=8.17"></script>
 <script>
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>

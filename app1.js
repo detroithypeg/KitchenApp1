@@ -242,7 +242,11 @@ function glassInfo(u) {
 }
 function isTall(t) { return TALL_TYPES.indexOf(t) >= 0; }
 function layerOf(u) { return (/^wall/.test(u.type || '') || u.type === 'mezz') ? 'up' : 'floor'; }
-function modGap(u) { return ((isTall(u.type) || layerOf(u) === 'up') ? TOWER_GAP : GAP) + HDF_T; }
+function modGap(u) {
+  if (u.type === 'mezz' || isTall(u.type)) return TOWER_GAP + HDF_T;
+  if (layerOf(u) === 'up') return HDF_T;
+  return GAP + HDF_T;
+}
 function frontDepth(u) { return modGap(u) + u.D + FACADE_GAP + u.T; }
 function fpw(u) { return u.fpW || FP_W; }
 function geoType(t, W) { return ({ hob2: 'drawers2', hob3: 'drawers3', hobDoor: (W <= 600 ? 'door1' : 'door2') })[t] || t; }
@@ -937,6 +941,7 @@ function addInnerDrawer(group, dGroup, W, D, T, frontH) {
   const rail = makeBox(8, 12, idp, railMat, x0 - 4, y0 - 4, z0, ig);
   dGroup.add(ig);
   ig.userData = { isOpen: false, targetZ: 0, type: 'drawer', openZ: 260, baseZ: 0.0001 };
+  dGroup.userData.inner = ig.userData;
   parts.forEach(p => { p.userData = { parentPivot: ig }; group.userData.interactiveObjects.push(p); });
 }
 function drawerSysOf(u) { return HARDWARE.drawer.find(x => x.id === (u.ds || currentDrawer)) || HARDWARE.drawer[0]; }
@@ -953,11 +958,11 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
   const glass = old.glass || 'clear', frame = old.frame || 'mdf';
   const apron = !!old.apron, handle = old.handle || null, fpW = old.fpW || FP_W, inner = !!old.inner;
   const ds0 = old.ds || null, nl = old.nl || 0, dh = old.dh || 0, dhk = old.dhk || '', bt = old.bt || 16, satDepth = old.satDepth || 0;
-  const facades = old.facades || 0, grille = old.grille || 'none', grilleOn = old.grilleOn || 'both', hood = old.hood || 'telescopic', dwHandle = old.dwHandle || 'middle';
+  const facades = old.facades || 0, grille = old.grille || 'none', grilleOn = old.grilleOn || 'both', hood = old.hood || 'telescopic', hoodCost = !!old.hoodCost, dwHandle = old.dwHandle || 'middle';
   const liftMech = old.liftMech || 'none', liftOpen = old.liftOpen || 'handle';
   const shelves = (old.shelves !== undefined) ? old.shelves : true;
   const shelfGap = old.shelfGap || 340, shelfStep = old.shelfStep || 10;
-  group.userData = { type, W, H, D, T, Legs_H, side, wall, s, fp, upper, upperHandle, lift, liftH, liftMech, liftOpen, shelves, shelfGap, shelfStep, mountY, glass, frame, apron, handle, fpW, inner, ds: ds0, nl, dh, dhk, bt, satDepth, facades, grille, grilleOn, hood, dwHandle, interactiveObjects: [] };
+  group.userData = { type, W, H, D, T, Legs_H, side, wall, s, fp, upper, upperHandle, lift, liftH, liftMech, liftOpen, shelves, shelfGap, shelfStep, mountY, glass, frame, apron, handle, fpW, inner, ds: ds0, nl, dh, dhk, bt, satDepth, facades, grille, grilleOn, hood, hoodCost, dwHandle, interactiveObjects: [] };
   buildHandleId = handle;
   const gt = geoType(type, W), Df = D + FACADE_GAP;
 
@@ -1144,8 +1149,8 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
       const f2 = makeBox(W - 4, hf, T, doorMat, 0, -hf, 0, p2);
       makeHandle(p2, 'h', (W - 4) / 2, -hf + 50, Math.min(200, W - 100));
       p1.add(p2); group.add(p1);
-      p2.userData = { isOpen: false, targetAngle: 0, openAngle: -Math.PI, type: 'flap' };
-      p1.userData = { isOpen: false, targetAngle: 0, openAngle: -3.2, type: 'flap', linked: [p2.userData] };
+      p2.userData = { isOpen: false, targetAngle: 0, openAngle: 3.0, type: 'flap' };
+      p1.userData = { isOpen: false, targetAngle: 0, openAngle: -1.8, type: 'flap', linked: [p2.userData] };
       p2.userData.master = p1.userData;
       f1.userData = { parentPivot: p1 }; f2.userData = { parentPivot: p2 };
       group.userData.interactiveObjects.push(f1, f2);
@@ -1163,7 +1168,7 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
       const dF = makeBox(W - 4, fH, T, doorMat, 0, -fH, 0, pF);
       makeHandle(pF, 'h', (W - 4) / 2, -fH + 50, Math.min(200, W - 100));
       group.add(pF);
-      pF.userData = { isOpen: false, targetAngle: 0, openAngle: (motion === 'upover') ? -4.2 : -1.75, type: 'flap' };
+      pF.userData = { isOpen: false, targetAngle: 0, openAngle: (motion === 'upover') ? -3.3 : -1.75, type: 'flap' };
       dF.userData = { parentPivot: pF };
       group.userData.interactiveObjects.push(dF);
       if (motion === 'flap') {
