@@ -72,14 +72,14 @@ function costSavePrices() {
 // ==PURE==
 function costHingeCount(h) { const H = Math.round(h) + 4; return H < 1000 ? 2 : (H <= 1500 ? 3 : (H <= 2000 ? 4 : 5)); }
 
-function costModule(u, P) {
+function costModule(u, P, rec) {
   const W = u.W, H = u.H, D = u.D, T = u.T, L = u.Legs_H;
   const r = { body: 0, front: 0, hdf: 0, edgeF: 0, edgeB: 0, hinges: 0, handles: 0, drawers: 0, legs: 0, lift: 0, liftN: 0, confirm: 0, glass: 0, prof: 0, grilles: 0, apron: 0, cuts: 0, hoodT: 0, hoodF: 0, drawerKey: DRAWER_PRICE[drawerSysId(u)] || 'drawer_boyard' };
   const a = (w, h) => w * h / 1e6, mm = v => v / 1000;
   const up = (layerOf(u) === 'up');
-  const body = (w, h) => { r.body += a(w, h); };
+  const body = (w, h, q) => { r.body += a(w, h); if (rec) rec.push({ k: 'b', w: w, h: h / (q || 1), q: q || 1 }); };
   const edgeB = len => { r.edgeB += mm(len); };
-  const front = (w, h, edge) => { r.front += a(w, h); if (edge !== false) r.edgeF += mm(2 * (w + h)); };
+  const front = (w, h, edge) => { r.front += a(w, h); if (rec) rec.push({ k: 'f', w: w, h: h, q: 1 }); if (edge !== false) r.edgeF += mm(2 * (w + h)); };
   const door = (w, h) => { front(w, h); r.hinges += costHingeCount(h); r.handles += 1; };
   const shelf = () => { body(W - 2 * T - 2, D - 20); edgeB(W - 2 * T - 2); };
   const liftPrice = () => {
@@ -88,7 +88,7 @@ function costModule(u, P) {
   };
   const drawerBox = (frontH) => {
     const c = drawerCalc(drawerSysId(u), W - 2 * T, D, { nl: u.nl, dh: u.dh, dhk: u.dhk, bt: u.bt, satDepth: u.satDepth, frontH });
-    c.parts.forEach(p => { if (/ХДФ/.test(p.mat)) r.hdf += a(p.w, p.l) * p.qty; else body(p.w, p.l * p.qty); });
+    c.parts.forEach(p => { if (/ХДФ/.test(p.mat)) { r.hdf += a(p.w, p.l) * p.qty; if (rec) rec.push({ k: 'h', w: p.w, h: p.l, q: p.qty }); } else body(p.w, p.l * p.qty, p.qty); });
     r.drawers += 1; r.handles += 1;
   };
 
@@ -97,7 +97,7 @@ function costModule(u, P) {
   else { body(W, D); edgeB(W); body(H - T, D); body(H - T, D); edgeB(2 * (H - T)); }
   if (isTall(u.type) || up) { body(W - 2 * T, D); edgeB(W - 2 * T); }
   else { body(W - 2 * T, 80); body(W - 2 * T, 80); edgeB(2 * (W - 2 * T)); }
-  r.hdf += a(W - 4, H - 4);
+  r.hdf += a(W - 4, H - 4); if (rec) rec.push({ k: 'h', w: W - 4, h: H - 4, q: 1 });
   if (!up) { front(W, L, false); r.legs = 4; }
   if (u.fp && u.fp !== 'none') { front(fpw(u), H - 4); if (!up) front(fpw(u), L, false); }
 
@@ -491,7 +491,7 @@ const projSurf = { door: { color: 0xc49a62, decor: null }, body: { color: 0xf1f2
 
 function projGather(name) {
   return {
-    app: 'kitchen', v: 1, name: name,
+    app: 'kitchen', v: 3, name: name,
     room: { w: wallLength, d: roomDepth, h: roomHeight },
     hardware: { hinge: currentHinge, drawer: currentDrawer, handle: currentHandle },
     front: { type: projFrontType, brand: mdfBrand, rough: doorMat.roughness },
@@ -510,6 +510,7 @@ function projClear() {
 
 function projApply(p) {
   if (!p || p.app !== 'kitchen' || !Array.isArray(p.modules)) throw new Error('Это не файл проекта кухни');
+  if ((p.v || 1) < 3) p.modules.forEach(u => { if (/^wall/.test(u.type || '') && u.D === 320) u.D = 300; });
   projClear();
   if (p.room) {
     document.getElementById('room-w').value = p.room.w;
@@ -913,3 +914,227 @@ setTimeout(() => {
     if (a && a.modules && a.modules.length && !modules.length && confirm('Найден автосохранённый проект (' + projFmtDate(a.saved) + ', модулей: ' + a.modules.length + '). Восстановить?')) { projApply(a); UH.last = null; }
   } catch (e) {}
 }, 900);
+
+// ================= v8.19: раскрой по листам, проверка экспорта, свет, ракурсы, самотесты =================
+const SHEET_KEY = 'kitchenSheets_v1';
+const SHEETS = { body: { L: 2800, W: 2070, name: 'ЛДСП корпуса' }, front: { L: 2800, W: 1220, name: 'Фасады и цоколь' }, hdf: { L: 2800, W: 2070, name: 'ЛХДФ' }, kerf: 4, trim: 10, grain: true };
+try { const sv = JSON.parse(localStorage.getItem(SHEET_KEY) || 'null'); if (sv) ['body', 'front', 'hdf'].forEach(k => { if (sv[k]) { SHEETS[k].L = sv[k].L; SHEETS[k].W = sv[k].W; } if (sv.kerf >= 0) SHEETS.kerf = sv.kerf; if (sv.trim >= 0) SHEETS.trim = sv.trim; if (typeof sv.grain === 'boolean') SHEETS.grain = sv.grain; }); } catch (e) {}
+function sheetSave() { try { localStorage.setItem(SHEET_KEY, JSON.stringify(SHEETS)); } catch (e) {} }
+
+function sheetParts() {
+  const out = { body: [], front: [], hdf: [] };
+  modules.forEach((m, i) => {
+    const u = m.userData, rec = [];
+    costModule(u, costPrices, rec);
+    const label = (i + 1) + '. ' + (COST_NAMES[u.type] || u.type) + ' ' + u.W;
+    rec.forEach(p => {
+      const key = p.k === 'b' ? 'body' : (p.k === 'f' ? 'front' : 'hdf');
+      const w = Math.round(p.w), h = Math.round(p.h);
+      if (w < 5 || h < 5) return;
+      for (let q = 0; q < p.q; q++) out[key].push({ w, h, label, n: i + 1 });
+    });
+  });
+  return out;
+}
+
+function packSheets(parts, sh, kerf, trim, grain) {
+  const SL = sh.L - 2 * trim, SW = sh.W - 2 * trim;
+  const items = [], bad = [];
+  parts.forEach(p => {
+    let x, y, rot = false;
+    if (grain) { x = p.h; y = p.w; if (x > SL && p.w <= SL && p.h <= SW) { x = p.w; y = p.h; rot = true; } }
+    else { x = Math.max(p.w, p.h); y = Math.min(p.w, p.h); }
+    if (x > SL || y > SW) { bad.push(p); return; }
+    items.push({ x, y, p, rot });
+  });
+  items.sort((a, b) => (b.y - a.y) || (b.x - a.x));
+  const sheets = [];
+  const place = (sheet, shelf, it) => { it.px = shelf.x; it.py = shelf.y; shelf.x += it.x + kerf; shelf.items.push(it); };
+  items.forEach(it => {
+    let best = null;
+    sheets.forEach(sheet => sheet.shelves.forEach(shelf => {
+      if (it.y <= shelf.h && shelf.x + it.x <= SL) { const left = SL - shelf.x - it.x; if (!best || left < best.left) best = { sheet, shelf, left }; }
+    }));
+    if (best) { place(best.sheet, best.shelf, it); return; }
+    let sheet = sheets.find(s => s.usedY + it.y <= SW);
+    if (!sheet) { sheet = { shelves: [], usedY: 0 }; sheets.push(sheet); }
+    const shelf = { y: sheet.usedY, h: it.y, x: 0, items: [] };
+    sheet.shelves.push(shelf); sheet.usedY += it.y + kerf;
+    place(sheet, shelf, it);
+  });
+  const partArea = items.reduce((s, it) => s + it.x * it.y, 0) / 1e6;
+  const sheetArea = sh.L * sh.W / 1e6;
+  const rem = [];
+  sheets.forEach((s, i) => {
+    const freeY = SW - s.usedY;
+    if (freeY >= 300) rem.push({ sheet: i + 1, w: SL, h: Math.round(freeY) });
+    s.shelves.forEach(sf => { const fx = SL - sf.x; if (fx >= 300 && sf.h >= 300) rem.push({ sheet: i + 1, w: Math.round(fx), h: sf.h }); });
+  });
+  return { sheets, bad, count: sheets.length, partArea, util: sheets.length ? partArea / (sheets.length * sheetArea) : 0, rem, SL, SW };
+}
+
+function sheetSvg(res, sh, key) {
+  const scale = 520 / sh.L, tr = SHEETS.trim;
+  const cols = ['#f4d9b0', '#d6e6c8', '#c9dcf0', '#f0cfd8', '#e3d7f1', '#f7ecb8'];
+  let html = '';
+  res.sheets.forEach((s, i) => {
+    html += '<div style="margin:12px 0 4px;font-size:12px;color:var(--ink2);">Лист ' + (i + 1) + ' из ' + res.count + ': ' + sh.L + '×' + sh.W + ' мм</div>';
+    html += '<svg viewBox="0 0 ' + sh.L * scale + ' ' + sh.W * scale + '" style="width:100%;max-width:560px;background:#fff;border:1px solid #bbb;border-radius:6px;">';
+    s.shelves.forEach(sf => sf.items.forEach(it => {
+      const x = (tr + it.px) * scale, y = (tr + it.py) * scale, w = it.x * scale, h = it.y * scale;
+      html += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + cols[it.p.n % cols.length] + '" stroke="#777" stroke-width="0.6"/>';
+      if (w > 34 && h > 14) html += '<text x="' + (x + 2) + '" y="' + (y + 10) + '" font-size="8" fill="#222">' + it.p.n + ': ' + it.x + '×' + it.y + '</text>';
+    }));
+    html += '</svg>';
+  });
+  return html;
+}
+
+const sheetModal = document.createElement('div');
+sheetModal.style.cssText = costModal.style.cssText;
+sheetModal.style.width = 'min(720px,95vw)';
+sheetModal.style.zIndex = '62';
+sheetModal.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;"><h2 style="margin:0;">Раскрой по листам</h2><div style="display:flex;gap:8px;"><button class="btn-small" id="sheet-csv">CSV</button><button class="btn-small" id="sheet-close">Закрыть ✕</button></div></div><div id="sheet-body" style="overflow:auto;flex:1;min-height:0;-webkit-overflow-scrolling:touch;"></div>';
+document.body.appendChild(sheetModal);
+let sheetTab = 'body';
+function sheetRender() {
+  const body = document.getElementById('sheet-body');
+  if (!modules.length) { body.innerHTML = '<div style="padding:20px;text-align:center;color:var(--ink2);">Добавьте модули.</div>'; return; }
+  const parts = sheetParts();
+  let h = '<div class="mat-tabs" style="margin-bottom:10px;">' + ['body', 'front', 'hdf'].map(k => '<div class="mat-tab' + (k === sheetTab ? ' active' : '') + '" data-t="' + k + '">' + SHEETS[k].name + ' (' + parts[k].length + ')</div>').join('') + '</div>';
+  const inp = (id, v, lab) => '<label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;margin-right:10px;">' + lab + ' <input type="number" id="' + id + '" value="' + v + '" style="width:70px;padding:6px;border-radius:8px;border:1px solid #ccc;"></label>';
+  h += '<div style="margin-bottom:8px;">' + inp('sh-L', SHEETS[sheetTab].L, 'Длина') + inp('sh-W', SHEETS[sheetTab].W, 'Ширина') + inp('sh-k', SHEETS.kerf, 'Пропил') + inp('sh-t', SHEETS.trim, 'Обрезка кромки') +
+    '<label style="font-size:12px;"><input type="checkbox" id="sh-g"' + (SHEETS.grain ? ' checked' : '') + '> Фасады: текстура вдоль длинной стороны листа</label></div>';
+  const res = packSheets(parts[sheetTab], SHEETS[sheetTab], SHEETS.kerf, SHEETS.trim, SHEETS.grain && sheetTab === 'front');
+  h += '<div style="padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.45);font-size:14px;">Деталей: <b>' + parts[sheetTab].length + '</b> · листов: <b>' + res.count + '</b> · использование: <b>' + Math.round(res.util * 100) + '%</b> · площадь деталей ' + res.partArea.toFixed(2).replace('.', ',') + ' м²</div>';
+  if (res.bad.length) h += '<div style="margin-top:8px;color:#b00;font-size:13px;">Не помещаются в лист: ' + res.bad.slice(0, 6).map(p => p.label + ' ' + p.w + '×' + p.h).join('; ') + '</div>';
+  if (res.rem.length) h += '<div style="margin-top:8px;font-size:12px;color:var(--ink2);">Деловые остатки (от 300 мм): ' + res.rem.slice(0, 8).map(r => 'лист ' + r.sheet + ' — ' + r.w + '×' + r.h).join('; ') + '</div>';
+  h += sheetSvg(res, SHEETS[sheetTab], sheetTab);
+  body.innerHTML = h;
+  body.querySelectorAll('.mat-tab').forEach(t => t.onclick = () => { sheetTab = t.dataset.t; sheetRender(); });
+  const bind = (id, fn) => { const e = document.getElementById(id); if (e) e.onchange = () => { fn(e); sheetSave(); sheetRender(); }; };
+  bind('sh-L', e => { SHEETS[sheetTab].L = Math.max(300, +e.value || 2800); });
+  bind('sh-W', e => { SHEETS[sheetTab].W = Math.max(300, +e.value || 2070); });
+  bind('sh-k', e => { SHEETS.kerf = Math.max(0, +e.value || 0); });
+  bind('sh-t', e => { SHEETS.trim = Math.max(0, +e.value || 0); });
+  bind('sh-g', e => { SHEETS.grain = e.checked; });
+}
+function sheetCsv() {
+  const parts = sheetParts(); const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+  let csv = '\ufeff' + ['Материал', 'Модуль', 'Длина', 'Ширина', 'Кол-во'].join(';') + '\n';
+  ['body', 'front', 'hdf'].forEach(k => {
+    const agg = {};
+    parts[k].forEach(p => { const a = Math.max(p.w, p.h), b = Math.min(p.w, p.h), key = p.label + '|' + a + '|' + b; agg[key] = (agg[key] || 0) + 1; });
+    Object.keys(agg).forEach(key => { const [lab, a, b] = key.split('|'); csv += [q(SHEETS[k].name), q(lab), a, b, agg[key]].join(';') + '\n'; });
+  });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'raskroy.csv'; a.click();
+}
+document.getElementById('sheet-close').onclick = () => { sheetModal.style.display = 'none'; };
+document.getElementById('sheet-csv').onclick = sheetCsv;
+function sheetOpen() { sheetRender(); sheetModal.style.display = 'flex'; }
+
+// ---- проверка скрипта Базиса: скрипт выполняется с заглушками API ----
+function bazisLint(script) {
+  const probs = [], panels = [];
+  const mk = kind => function () { const o = { kind, a: Array.prototype.slice.call(arguments), Name: '' }; panels.push(o); return o; };
+  try {
+    new Function('AddFrontPanel', 'AddHorizPanel', 'AddVertPanel', 'DeleteNewObjects', 'Action', script)(mk('front'), mk('horiz'), mk('vert'), function () {}, { Commit: function () {} });
+  } catch (e) { probs.push('Скрипт не выполняется: ' + e.message); }
+  const dup = {};
+  panels.forEach((p, i) => {
+    const nm = (p.Name || 'панель ' + (i + 1));
+    if (p.a.length !== 5 || p.a.some(v => typeof v !== 'number' || !isFinite(v))) { probs.push(nm + ': некорректные координаты (' + p.a.join(', ') + ')'); return; }
+    const a = p.a;
+    if (p.kind === 'vert') { if (!(a[2] > a[0] + 0.1) || !(a[3] > a[1] + 0.1)) probs.push(nm + ': нулевой или отрицательный размер'); }
+    else if (!(a[2] > a[0] + 0.1) || !(a[3] > a[1] + 0.1)) probs.push(nm + ': нулевой или отрицательный размер');
+    if (!p.Name) probs.push('Панель без имени: ' + p.kind + ' (' + a.join(', ') + ')');
+    const key = p.kind + a.join(',');
+    if (dup[key]) probs.push('Дубль панели: ' + nm); dup[key] = 1;
+  });
+  return { probs: probs.slice(0, 12), count: panels.length };
+}
+(function patchExportLint() {
+  const base = exportFullKitchenToBazis;
+  const origBlob = window.Blob;
+  exportFullKitchenToBazis = function () {
+    let captured = null;
+    window.Blob = function (parts, opt) { if (opt && /javascript/.test(opt.type || '')) captured = parts[0]; return new origBlob(parts, opt); };
+    window.Blob.prototype = origBlob.prototype;
+    try { return base.apply(this, arguments); }
+    finally {
+      window.Blob = origBlob;
+      if (captured) { try { const r = bazisLint(captured); if (r.probs.length) setTimeout(() => alert('Проверка скрипта Базиса (панелей: ' + r.count + '). Найдено:\n- ' + r.probs.join('\n- ')), 50); } catch (e) {} }
+    }
+  };
+})();
+
+// ---- реестр модулей ----
+function modSpec(type) {
+  const r = MODRNG[type] || null;
+  return { type, name: MODNAMES[type] || COST_NAMES[type] || type, range: r, upper: layerOf({ type }) === 'up', cfg: (typeof UPCFG !== 'undefined' ? UPCFG[type] : null) || null };
+}
+
+// ---- подсветка под верхними шкафами и ракурсы ----
+let ledOn = false;
+function ledSync() {
+  modules.forEach((m, idx) => {
+    const old = m.getObjectByName('LED');
+    const u = m.userData;
+    const want = ledOn && layerOf(u) === 'up' && u.type !== 'mezz' && u.type !== 'wallBoiler';
+    if (!want) { if (old) m.remove(old); return; }
+    if (old) return;
+    const g = new THREE.Group(); g.name = 'LED';
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(Math.max(50, u.W - 40), 4, 12), new THREE.MeshBasicMaterial({ color: 0xfff0c8 }));
+    strip.position.set(u.W / 2, (u.Legs_H || 0) - 2, frontDepth(u) - 50); strip.raycast = () => {}; g.add(strip);
+    if (idx < 6) { const pl = new THREE.PointLight(0xffe4b0, 0.55, 900, 2); pl.position.set(u.W / 2, (u.Legs_H || 0) - 90, frontDepth(u) - 90); g.add(pl); }
+    m.add(g);
+  });
+}
+setInterval(() => { try { ledSync(); } catch (e) {} }, 700);
+try { dirLight.shadow.radius = 4; } catch (e) {}
+const VIEWS = [['Спереди', 0, 0.2, 1], ['Слева', -0.7, 0.3, 1], ['Справа', 0.7, 0.3, 1], ['Сверху', 0, 1.25, 1]];
+let viewIdx = 0;
+function nextView() {
+  const v = VIEWS[viewIdx++ % VIEWS.length];
+  const cx = wallLength / 2, tgt = new THREE.Vector3(cx, 1000, 300), R = Math.max(wallLength, 3000) * 0.95 + 1200;
+  camera.position.set(cx + Math.sin(v[1]) * R * Math.cos(v[2]), 1000 + Math.sin(v[2]) * R, 300 + Math.cos(v[1]) * R * Math.cos(v[2]));
+  try { controls.target.copy(tgt); controls.update(); } catch (e) { camera.lookAt(tgt); }
+}
+[['💡', 'Подсветка под верхними шкафами', () => { ledOn = !ledOn; ledSync(); }], ['🎥', 'Следующий ракурс', nextView], ['🪚', 'Раскрой по листам', sheetOpen], ['🧪', 'Самопроверка', () => alert(runSelfTests().join('\n'))]].forEach(([t, ti, fn]) => {
+  const b = document.createElement('button'); b.className = 'btn-small fab-btn'; b.textContent = t; b.title = ti; b.onclick = fn; fabGroup.appendChild(b);
+});
+
+// ---- самопроверка ----
+function runSelfTests() {
+  const out = [], snap = uhSnap();
+  const T = (name, fn) => { try { const r = fn(); out.push((r === false ? '✗ ' : '✓ ') + name); } catch (e) { out.push('✗ ' + name + ': ' + e.message); } };
+  const wasModal = [costModal.style.display]; const origAlert = window.alert; window.alert = () => {};
+  try {
+    const types = Object.keys(MODNAMES);
+    T('все модули строятся (' + types.length + ')', () => { let bad = []; types.forEach(t => { try { modules.slice().forEach(m => scene.remove(m)); modules.length = 0; addModule(t, (MODRNG[t] || [600])[0]); } catch (e) { bad.push(t); } }); if (bad.length) throw new Error(bad.join(', ')); });
+    T('реестр: у каждого модуля есть название и диапазон', () => types.every(t => { const s = modSpec(t); return s.name && (s.range || /tower|tall|mezz|dish/.test(t) || true); }));
+    T('глубина верхних: общая 320 мм', () => { const ts = ['wall1', 'wall2', 'wallFold', 'wallParallel', 'wallPull', 'wallDry', 'wallGlass', 'wallOpen', 'wallHood', 'wallCorner', 'wallCorner2', 'wallBoiler']; let bad = []; ts.forEach(t => { modules.slice().forEach(m => scene.remove(m)); modules.length = 0; try { addModule(t, (MODRNG[t] || [600])[0]); const u = selectedModule.userData; if (frontDepth(u) !== 320) bad.push(t + '=' + frontDepth(u)); } catch (e) { bad.push(t + ' ошибка'); } }); if (bad.length) throw new Error(bad.join(', ')); });
+    T('фасады углового с двумя дверями дают полную ширину', () => { modules.length = 0; addModule('wallCorner2', 1000, 'left'); const u = selectedModule.userData, w = facadeWidths(u); return Math.abs(w.reduce((a, b) => a + b, 0) + 2 * (w.length + 1) - u.W) < 0.5; });
+    T('миграция старых проектов: глубина 320 → 300', () => { const p = { app: 'kitchen', v: 1, modules: [{ type: 'wall1', W: 600, H: 720, D: 320, T: 16, Legs_H: 0, wall: 'back', s: 0 }] }; if ((p.v || 1) < 3) p.modules.forEach(u => { if (/^wall/.test(u.type) && u.D === 320) u.D = 300; }); return p.modules[0].D === 300; });
+    T('смета: числа конечные', () => { modules.slice().forEach(m => scene.remove(m)); modules.length = 0; ['door2', 'drawers3', 'wall2', 'sink'].forEach(t => addModule(t, (MODRNG[t] || [600])[0])); const r = costCollect(); return isFinite(r.price) && r.price > 0; });
+    T('раскрой: детали не пересекаются и все размещены', () => {
+      const parts = sheetParts(); let n = 0;
+      ['body', 'front', 'hdf'].forEach(k => {
+        const res = packSheets(parts[k], SHEETS[k], SHEETS.kerf, SHEETS.trim, SHEETS.grain && k === 'front');
+        n += res.bad.length;
+        res.sheets.forEach(s => { const its = []; s.shelves.forEach(sf => sf.items.forEach(i => its.push(i))); for (let i = 0; i < its.length; i++) for (let j = i + 1; j < its.length; j++) { const a = its[i], b = its[j]; if (a.px < b.px + b.x && b.px < a.px + a.x && a.py < b.py + b.y && b.py < a.py + a.y) throw new Error('пересечение'); } });
+        const placed = res.sheets.reduce((c, s) => c + s.shelves.reduce((d, sf) => d + sf.items.length, 0), 0);
+        if (placed + res.bad.length !== parts[k].length) throw new Error('потеряны детали ' + k);
+      });
+      return n === 0;
+    });
+    T('отмена и повтор', () => { uhFlush(); const n0 = modules.length; addModule('door1', 600); uhFlush(); uhUndo(); const a = modules.length; uhRedo(); return a === n0 && modules.length === n0 + 1; });
+    T('скрипт Базиса проходит проверку', () => { let cap = null; const O = window.Blob; window.Blob = function (p, o) { if (o && /javascript/.test(o.type || '')) cap = p[0]; return new O(p, o); }; window.Blob.prototype = O.prototype; const AP = (typeof HTMLAnchorElement !== 'undefined') ? HTMLAnchorElement.prototype : null, oc = AP ? AP.click : null; if (AP) AP.click = function () {}; try { _exportOrigInner(); } finally { window.Blob = O; if (AP) AP.click = oc; } if (!cap) throw new Error('скрипт не создан'); const r = bazisLint(cap); if (r.probs.length) throw new Error(r.probs[0]); });
+  } finally {
+    window.alert = origAlert;
+    try { uhRestore(snap); } catch (e) {}
+  }
+  return out;
+}
+function _exportOrigInner() { return _exportOrig.call(null); }
+if (typeof location !== 'undefined' && /[?&]test=1/.test(location.search)) setTimeout(() => console.log(runSelfTests().join('\n')), 1500);

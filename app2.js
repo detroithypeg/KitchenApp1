@@ -31,10 +31,10 @@ function findSpot(m) {
 }
 
 // ---- модули ----
+const UPCFG = { wall1: { D: 300, H: 720, Y: 1400 }, wall2: { D: 300, H: 720, Y: 1400 }, wallLift: { D: 300, H: 720, Y: 1400 }, wallFold: { D: 300, H: 720, Y: 1400 }, wallParallel: { D: 300, H: 480, Y: 1400 }, wallPull: { D: 300, H: 720, Y: 1400 }, wallDry: { D: 300, H: 720, Y: 1400 }, wallGlass: { D: 300, H: 720, Y: 1400 }, wallOpen: { D: 300, H: 720, Y: 1400 }, wallHood: { D: 300, H: 570, Y: 1550 }, wallCorner: { D: 300, H: 720, Y: 1400 }, wallCorner2: { D: 300, H: 720, Y: 1400 }, mezz: { D: 560, H: 400, Y: 2100 } };
 function addModule(type, defaultW, side) {
   const up = (layerOf({ type }) === 'up');
   const group = new THREE.Group();
-  const UPCFG = { wall1: { D: 300, H: 720, Y: 1400 }, wall2: { D: 300, H: 720, Y: 1400 }, wallLift: { D: 300, H: 720, Y: 1400 }, wallFold: { D: 300, H: 720, Y: 1400 }, wallParallel: { D: 300, H: 480, Y: 1400 }, wallPull: { D: 300, H: 720, Y: 1400 }, wallDry: { D: 300, H: 720, Y: 1400 }, wallGlass: { D: 300, H: 720, Y: 1400 }, wallOpen: { D: 300, H: 720, Y: 1400 }, wallHood: { D: 300, H: 570, Y: 1550 }, wallCorner: { D: 300, H: 720, Y: 1400 }, wallCorner2: { D: 300, H: 720, Y: 1400 }, mezz: { D: 560, H: 400, Y: 2100 } };
   let c = UPCFG[type];
   if (c && (type === 'wallCorner' || type === 'wallCorner2' || type === 'wallHood' || type === 'wallDry')) {
     const ref = modules.find(o => /^(wall1|wall2|wallOpen|wallGlass|wallLift|wallFold)$/.test(o.userData.type));
@@ -1115,7 +1115,7 @@ function setApron(on) {
   updateExtraUI(m);
 }
 function setInner(on) { modUpdate(u => { u.inner = !!on; }); }
-function setModDepth(v) { modUpdate(u => { u.D = parseInt(v); }); }
+function setModDepth(v) { modUpdate(u => { u.D = parseInt(v) - (modGap(u) + FACADE_GAP + u.T); }); }
 function setDwHandle(v) { modUpdate(u => { u.dwHandle = v; }); }
 function setHoodCost(v) { modUpdate(u => { u.hoodCost = !!v; }); }
 function setHood(v) { modUpdate(u => { u.hood = v; }); }
@@ -1176,7 +1176,7 @@ function updateExtraUI(mod) {
   $('wall-y-row').style.display = isB ? 'none' : 'block';
   if (isB) {
     const ihw = $('input-wall-h'); ihw.max = 1300; ihw.value = u.H; $('val-wall-h').innerText = u.H;
-    const ids = $('input-mod-d'); ids.min = 200; ids.max = 580; ids.step = 10; ids.value = u.D; $('val-mod-d').innerText = u.D;
+    const ids = $('input-mod-d'); ids.min = 220; ids.max = 600; ids.step = 10; ids.value = frontDepth(u); $('val-mod-d').innerText = frontDepth(u);
     const n = boilerN(u);
     $('bn-1').classList.toggle('active', n === 1); $('bn-2').classList.toggle('active', n === 2);
     $('boiler-grille').value = u.grille || 'none';
@@ -1184,7 +1184,7 @@ function updateExtraUI(mod) {
     $('boiler-grille-on').value = u.grilleOn || 'both';
     $('facade-info').innerText = 'Ширина фасада: ' + facadeWidths(u).map(r1).join(' + ') + ' мм. Низ на уровне столешницы: ' + Math.round(boilerY()) + ' мм от пола, верх: ' + Math.round(boilerY() + u.H) + ' мм.';
   }
-  if (up && type !== 'wallBoiler') $('facade-info').innerText += '. Глубина корпуса ' + u.D + ' мм';
+  if (up && type !== 'wallBoiler') $('facade-info').innerText += '. Общая глубина ' + frontDepth(u) + ' мм (боковины ' + u.D + ' + ЛХДФ 3 + зазор ' + (modGap(u) - 3 + 1) + ' + фасад ' + u.T + ')';
   const dr = hasDrawers(u) && type !== 'tower';
   $('drawer-box').style.display = dr ? 'block' : 'none';
   if (dr) {

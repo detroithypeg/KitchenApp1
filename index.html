@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>Конструктор кухонь v8.18</title>
+<title>Конструктор кухонь v8.19</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#d35400">
 <link rel="icon" href="icon-192.png">
@@ -306,7 +306,7 @@ body.cat-open #module-panel{left:376px}
     <div id="fpw-row" class="control-group" style="display:none;"><label>Ширина вставки: <span id="val-fpw">50</span> мм</label><input type="range" id="input-fpw" min="20" max="150" step="10" value="50" oninput="$('val-fpw').innerText=this.value" onchange="setFpw(this.value)"></div>
     <div class="control-group"><label>Ручка модуля</label><select id="mod-handle" onchange="setModHandle(this.value)"></select></div>
 
-    <div id="depth-row" class="control-group" style="display:none;"><label>Глубина шкафа: <span id="val-mod-d">320</span> мм (до 580)</label><input type="range" id="input-mod-d" min="200" max="580" step="10" value="320" oninput="$('val-mod-d').innerText=this.value" onchange="setModDepth(this.value)"></div>
+    <div id="depth-row" class="control-group" style="display:none;"><label>Общая глубина с фасадом: <span id="val-mod-d">320</span> мм (до 600)</label><input type="range" id="input-mod-d" min="220" max="600" step="10" value="320" oninput="$('val-mod-d').innerText=this.value" onchange="setModDepth(this.value)"></div>
 
     <div id="dw-box" class="control-group" style="display:none;">
       <label>Ручка посудомоечной машины</label>
@@ -464,10 +464,10 @@ window.addEventListener('error', function (e) {
   b.textContent += (e.message || 'ошибка') + ' [' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ']\n';
 });
 </script>
-<script src="app1.js?v=8.18"></script>
-<script src="app2.js?v=8.18"></script>
-<script src="app3.js?v=8.18"></script>
-<script src="app4.js?v=8.18"></script>
+<script src="app1.js?v=8.19"></script>
+<script src="app2.js?v=8.19"></script>
+<script src="app3.js?v=8.19"></script>
+<script src="app4.js?v=8.19"></script>
 <script>
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
