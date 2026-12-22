@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>Конструктор кухонь v8.20</title>
+<title>Конструктор кухонь v8.21</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#d35400">
 <link rel="icon" href="icon-192.png">
@@ -109,6 +109,7 @@ body.cat-open #module-panel{left:376px}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/RGBELoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
 <script src="textures/decors.js"></script>
 <script src="textures/mdf_decors.js"></script>
 <script src="textures/mdf_agt.js"></script>
@@ -464,10 +465,10 @@ window.addEventListener('error', function (e) {
   b.textContent += (e.message || 'ошибка') + ' [' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ']\n';
 });
 </script>
-<script src="app1.js?v=8.20"></script>
-<script src="app2.js?v=8.20"></script>
-<script src="app3.js?v=8.20"></script>
-<script src="app4.js?v=8.20"></script>
+<script src="app1.js?v=8.21"></script>
+<script src="app2.js?v=8.21"></script>
+<script src="app3.js?v=8.21"></script>
+<script src="app4.js?v=8.21"></script>
 <script>
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>

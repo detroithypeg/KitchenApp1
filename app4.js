@@ -1305,3 +1305,47 @@ toggleRight = function (show) {
   setPresent = function (on) { sp(on); finBar.style.display = on ? 'none' : 'flex'; if (!on && window.innerWidth >= 1200) finShow(finKey); };
 })();
 if (window.innerWidth >= 1200) finShow('facade'); else toggleRight(false);
+
+// ================= v8.21: фото-рендер (трассировка лучей в render.html) =================
+function renderIdbPut(val) {
+  return new Promise((res, rej) => {
+    const rq = indexedDB.open('kitchenRender', 1);
+    rq.onupgradeneeded = () => rq.result.createObjectStore('scene');
+    rq.onsuccess = () => { const tx = rq.result.transaction('scene', 'readwrite'); tx.objectStore('scene').put(val, 'last'); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); };
+    rq.onerror = () => rej(rq.error);
+  });
+}
+function renderBakeUV(mesh) {
+  const single = !Array.isArray(mesh.material), mats = single ? [mesh.material] : mesh.material;
+  const m0 = mats.find(m => m && m.map && (m.map.repeat.x !== 1 || m.map.repeat.y !== 1));
+  if (!m0 || !mesh.geometry.attributes.uv) return;
+  const rx = m0.map.repeat.x, ry = m0.map.repeat.y, g = mesh.geometry.clone(), uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * rx, uv.getY(i) * ry);
+  uv.needsUpdate = true; mesh.geometry = g;
+  const nm = mats.map(m => { if (!m || !m.map) return m; const c = m.clone(); c.map = m.map.clone(); c.map.repeat.set(1, 1); c.map.needsUpdate = true; return c; });
+  mesh.material = single ? nm[0] : nm;
+}
+function renderPhoto() {
+  if (!modules.length) { alert('Сначала добавьте модули.'); return; }
+  if (typeof THREE.GLTFExporter === 'undefined') { alert('Экспортёр сцены не загрузился. Нужен интернет, обновите страницу.'); return; }
+  const t = Date.now();
+  const w = window.open('render.html?auto=1&t=' + t, '_blank');
+  if (!w) { alert('Браузер заблокировал новую вкладку. Разрешите всплывающие окна для этого сайта и нажмите кнопку ещё раз.'); return; }
+  try {
+    const root = scene.clone(true), rm = [];
+    root.traverse(o => { if (o.isSprite || o.isLine || o.isLineSegments || o.isPoints || o.isLight) rm.push(o); else if (o.isMesh) { try { renderBakeUV(o); } catch (e) {} } });
+    rm.forEach(o => { if (o.parent) o.parent.remove(o); });
+    const meta = {
+      cam: { pos: camera.position.toArray(), target: controls.target.toArray(), fov: camera.fov, aspect: window.innerWidth / window.innerHeight },
+      room: { w: wallLength, d: roomDepth, h: roomHeight },
+      windows: (typeof WINDOWS !== 'undefined') ? WINDOWS.map(x => Object.assign({}, x)) : []
+    };
+    root.userData = { kitchen: meta };
+    new THREE.GLTFExporter().parse(root, buf => {
+      renderIdbPut({ glb: buf, meta, t }).catch(e => alert('Не удалось передать сцену: ' + e.message));
+    }, { binary: true, onlyVisible: true, maxTextureSize: 2048, truncateDrawRange: true });
+  } catch (e) { alert('Ошибка экспорта сцены: ' + e.message); }
+}
+(function () {
+  const b = document.createElement('button'); b.className = 'btn-small fab-btn'; b.textContent = '🎞'; b.title = 'Фото-рендер (трассировка лучей)'; b.onclick = renderPhoto; fabGroup.appendChild(b);
+})();
