@@ -55,7 +55,7 @@ scene.add(ctGroup);
 function ctDecorList() {
   const T = CT_TYPES[CT.type];
   const files = (typeof CT_DECORS !== 'undefined') ? CT_DECORS.filter(d => d.type === CT.type) : [];
-  const list = T.decors.concat(files.map(d => ({ n: d.name, base: d.color || '#cccccc', pat: 'file', file: d.file, thumb: d.thumb, scaleMm: d.scaleMm })));
+  const list = T.decors.concat(files.map(d => ({ n: d.name, base: d.color || '#cccccc', pat: 'file', file: d.file, thumb: d.thumb || ('_thumbs/' + String(d.file).replace(/\.[^./\\]+$/, '') + '.jpg'), scaleMm: d.scaleMm })));
   if (CT.custom) list.push(CT.custom);
   return list;
 }
@@ -110,6 +110,16 @@ function ctMakeTexture(d) {
 
 // ---- применение внешнего вида ----
 let ctApplyId = 0;
+function ctThumbKey(d) { return 'ctThumb:' + d.file; }
+function ctSaveThumb(d, tex) {
+  try {
+    if (d.pat !== 'file' || localStorage.getItem(ctThumbKey(d)) || !tex.image) return;
+    const im = tex.image, w = im.width || im.naturalWidth, h = im.height || im.naturalHeight, s = Math.min(w, h);
+    const c = document.createElement('canvas'); c.width = c.height = 96;
+    c.getContext('2d').drawImage(im, (w - s) / 2, (h - s) / 2, s, s, 0, 0, 96, 96);
+    localStorage.setItem(ctThumbKey(d), c.toDataURL('image/jpeg', 0.7));
+  } catch (e) {}
+}
 function ctSetRepeat(tex) { tex.repeat.set(1 / CT.texScale, 1 / CT.texScale); }
 
 function ctApplyLook() {
@@ -124,6 +134,7 @@ function ctApplyLook() {
     setSurface(ctMat, d.base);
     const url = (d.pat === 'custom') ? d.url : 'textures/countertops/' + encodeURI(d.file);
     const useTex = (tex) => {
+      ctSaveThumb(d, tex);
       if (id !== ctApplyId) return;
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
       tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -206,16 +217,12 @@ function ctLayout() {
 }
 
 // ---- геометрия ----
-function ctTopT() { return CT.type === 'stone' ? 12 : CT.thick; }
+function ctTopT() { return CT.thick; }
 
 function ctShape(depth, t) {
   const s = new THREE.Shape();
   s.moveTo(0, 0);
-  if (CT.type === 'stone' && CT.thick > 12) {
-    const h = CT.thick - 12, w = Math.max(10, Math.min(CT.overhang, 30)), r = 3;
-    s.lineTo(depth - w, 0); s.lineTo(depth - w, -h); s.lineTo(depth, -h); s.lineTo(depth, t - r);
-    s.quadraticCurveTo(depth, t, depth - r, t);
-  } else if (CT.type === 'post') {
+  if (CT.type === 'post') {
     const r = Math.min(10, t - 2);
     s.lineTo(depth, 0); s.lineTo(depth, t - r); s.quadraticCurveTo(depth, t, depth - r, t);
   } else {
@@ -449,7 +456,12 @@ function ctRenderUI() {
     const s = document.createElement('div');
     s.className = 'color-circle' + (i === Math.min(CT.decor, list.length - 1) ? ' active' : '');
     s.title = d.n;
-    if (d.pat === 'file') s.style.background = d.thumb ? `${d.base} url("textures/countertops/${encodeURI(d.thumb)}") center/cover` : d.base;
+    if (d.pat === 'file') {
+      let ls = ''; try { ls = localStorage.getItem(ctThumbKey(d)) || ''; } catch (e) {}
+      const layers = ['url("textures/countertops/' + encodeURI(d.thumb).replace(/#/g, '%23') + '") center/cover'];
+      if (ls) layers.push('url("' + ls + '") center/cover');
+      s.style.background = layers.join(', ') + ', ' + d.base;
+    }
     else if (d.pat === 'custom') s.style.background = `url("${d.url}") center/cover`;
     else s.style.background = d.base;
     s.onclick = () => ctSetDecor(i);
