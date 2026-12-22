@@ -899,6 +899,23 @@ exportFullKitchenToBazis = function () {
   return _exportOrig.apply(this, arguments);
 };
 
+function reportHardware() {
+  const rows = {}, add = (k, q, unit) => { if (!(q > 0)) return; (rows[k] = rows[k] || { q: 0, unit: unit || 'шт.' }).q += q; };
+  const hs = HARDWARE.hinge.find(x => x.id === currentHinge);
+  modules.forEach(m => {
+    const u = m.userData, r = costModule(u, costPrices);
+    if (hs) add('Петли ' + hs.brand + ' ' + hs.name, r.hinges); else add('Петли', r.hinges);
+    const hId = u.handle || currentHandle, ht = HANDLE_TYPES.find(x => x.id === hId);
+    if (r.handles > 0 && hId !== 'none') add('Ручки: ' + (ht ? ht.name : hId), r.handles);
+    if (r.drawers > 0 && (u.type !== 'wallPull')) { const ds = HARDWARE.drawer.find(x => x.id === drawerSysId(u)); add('Ящики ' + (ds ? ds.brand + ' ' + ds.name : ''), r.drawers); }
+    if (r.liftN > 0) { const o = LIFT_OPTIONS.find(x => x.id === u.liftMech); add('Подъёмный механизм' + (o && o.id !== 'none' ? ' ' + o.brand + ' ' + o.name : ''), r.liftN); }
+    add('Ножки регулируемые', r.legs);
+    add('Вентиляционные решётки', r.grilles);
+    add('Вытяжка встраиваемая (' + (u.hood === 'flush' ? 'врезная' : 'телескопическая') + ')', (r.hoodT || 0) + (r.hoodF || 0));
+    if (r.glass > 0) add('Стекло для витрин', Math.round(r.glass * 100) / 100, 'м²');
+  });
+  return Object.keys(rows).map(k => ({ name: k, q: rows[k].q, unit: rows[k].unit }));
+}
 function reportOpen() {
   if (!modules.length) { alert('Сначала добавьте модули.'); return; }
   let img = '';
@@ -907,11 +924,13 @@ function reportOpen() {
   try { res = costCollect(); } catch (e) {}
   const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   const rows = modules.map((m, i) => { const u = m.userData; return '<tr><td>' + (i + 1) + '</td><td>' + esc(COST_NAMES[u.type] || u.type) + '</td><td>' + u.W + ' × ' + u.H + ' × ' + u.D + '</td><td>' + esc(COST_WALLS[u.wall] || '') + '</td></tr>'; }).join('');
+  let hw = []; try { hw = reportHardware(); } catch (e) {}
   const ctRow = (typeof CT !== 'undefined' && CT.on) ? '<p>Столешница: ' + esc(CT_NAMES[CT.type] || CT.type) + ', ' + CT.thick + ' мм</p>' : '';
   const html = '<!doctype html><html><head><meta charset="utf-8"><title>Кухня — предложение</title><style>body{font:14px Arial,sans-serif;margin:24px;color:#222}h1{font-size:22px;margin:0 0 4px}img{max-width:100%;border-radius:8px;margin:12px 0}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:6px 8px;text-align:left}.p{font-size:20px;font-weight:700;margin:14px 0}.s{color:#777;font-size:12px}@media print{button{display:none}}</style></head><body>' +
     '<button onclick="window.print()" style="padding:10px 16px;margin-bottom:12px">Печать / сохранить в PDF</button><h1>Кухня: ' + esc(projName || 'проект') + '</h1><div class="s">' + new Date().toLocaleDateString('ru-RU') + '</div>' +
     '<p>Помещение: ' + wallLength + ' × ' + roomDepth + ' мм, высота ' + roomHeight + ' мм</p>' + (img ? '<img src="' + img + '">' : '') + ctRow +
     '<table><tr><th>№</th><th>Модуль</th><th>Ш × В × Г, мм</th><th>Стена</th></tr>' + rows + '</table>' +
+    (hw.length ? '<h2 style="font-size:16px;margin:18px 0 6px;">Фурнитура в модулях</h2><table><tr><th>Позиция</th><th>Кол-во</th></tr>' + hw.map(x => '<tr><td>' + esc(x.name) + '</td><td>' + x.q + ' ' + x.unit + '</td></tr>').join('') + '</table>' : '') +
     (res ? '<div class="p">Ориентировочная стоимость: ' + costFmt(res.price) + '</div>' : '') +
     '<div class="s">Расчёт ориентировочный, окончательная цена после замера и подтверждения комплектации.</div></body></html>';
   const w = window.open('', '_blank');
@@ -1331,20 +1350,26 @@ function renderPhoto() {
   const t = Date.now();
   const w = window.open('render.html?auto=1&t=' + t, '_blank');
   if (!w) { alert('Браузер заблокировал новую вкладку. Разрешите всплывающие окна для этого сайта и нажмите кнопку ещё раз.'); return; }
+  // userData объектов содержит ссылки друг на друга (петли, подъёмники), из-за чего клонирование и экспорт уходят в бесконечную рекурсию: на время экспорта очищаем
+  const saved = [];
+  const clearUD = (o) => { saved.push([o, o.userData]); o.userData = {}; if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m && !saved.some(x => x[0] === m)) { saved.push([m, m.userData]); m.userData = {}; } }); };
+  const restore = () => { saved.forEach(([o, u]) => { o.userData = u; }); saved.length = 0; };
   try {
+    scene.traverse(clearUD);
     const root = scene.clone(true), rm = [];
     root.traverse(o => { if (o.isSprite || o.isLine || o.isLineSegments || o.isPoints || o.isLight) rm.push(o); else if (o.isMesh) { try { renderBakeUV(o); } catch (e) {} } });
     rm.forEach(o => { if (o.parent) o.parent.remove(o); });
     const meta = {
       cam: { pos: camera.position.toArray(), target: controls.target.toArray(), fov: camera.fov, aspect: window.innerWidth / window.innerHeight },
       room: { w: wallLength, d: roomDepth, h: roomHeight },
-      windows: (typeof WINDOWS !== 'undefined') ? WINDOWS.map(x => Object.assign({}, x)) : []
+      windows: (typeof WINDOWS !== 'undefined') ? WINDOWS.map(x => ({ wall: x.wall, s: x.s, W: x.W, H: x.H, sillH: x.sillH, sillD: x.sillD, frame: x.frame })) : []
     };
     root.userData = { kitchen: meta };
     new THREE.GLTFExporter().parse(root, buf => {
       renderIdbPut({ glb: buf, meta, t }).catch(e => alert('Не удалось передать сцену: ' + e.message));
     }, { binary: true, onlyVisible: true, maxTextureSize: 2048, truncateDrawRange: true });
-  } catch (e) { alert('Ошибка экспорта сцены: ' + e.message); }
+    restore();
+  } catch (e) { restore(); alert('Ошибка экспорта сцены: ' + e.message); }
 }
 (function () {
   const b = document.createElement('button'); b.className = 'btn-small fab-btn'; b.textContent = '🎞'; b.title = 'Фото-рендер (трассировка лучей)'; b.onclick = renderPhoto; fabGroup.appendChild(b);
