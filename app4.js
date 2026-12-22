@@ -79,7 +79,7 @@ function costModule(u, P, rec) {
   const up = (layerOf(u) === 'up');
   const body = (w, h, q) => { r.body += a(w, h); if (rec) rec.push({ k: 'b', w: w, h: h / (q || 1), q: q || 1 }); };
   const edgeB = len => { r.edgeB += mm(len); };
-  const front = (w, h, edge) => { r.front += a(w, h); if (rec) rec.push({ k: 'f', w: w, h: h, q: 1 }); if (edge !== false) r.edgeF += mm(2 * (w + h)); };
+  const front = (w, h, edge) => { r.front += a(w, h); if (rec) rec.push({ k: 'f', w: w, h: h, q: 1, pl: edge === false }); if (edge !== false) r.edgeF += mm(2 * (w + h)); };
   const door = (w, h) => { front(w, h); r.hinges += costHingeCount(h); r.handles += 1; };
   const shelf = () => { body(W - 2 * T - 2, D - 20); edgeB(W - 2 * T - 2); };
   const liftPrice = () => {
@@ -491,7 +491,8 @@ const projSurf = { door: { color: 0xc49a62, decor: null }, body: { color: 0xf1f2
 
 function projGather(name) {
   return {
-    app: 'kitchen', v: 3, name: name,
+    app: 'kitchen', v: 4, name: name,
+    windows: (typeof WINDOWS !== 'undefined') ? WINDOWS.map(w => Object.assign({}, w)) : [],
     room: { w: wallLength, d: roomDepth, h: roomHeight },
     hardware: { hinge: currentHinge, drawer: currentDrawer, handle: currentHandle },
     front: { type: projFrontType, brand: mdfBrand, rough: doorMat.roughness },
@@ -512,6 +513,7 @@ function projApply(p) {
   if (!p || p.app !== 'kitchen' || !Array.isArray(p.modules)) throw new Error('Это не файл проекта кухни');
   if ((p.v || 1) < 3) p.modules.forEach(u => { if (/^wall/.test(u.type || '') && u.D === 320) u.D = 300; });
   projClear();
+  if (typeof winApply === 'function') winApply(p.windows || []);
   if (p.room) {
     document.getElementById('room-w').value = p.room.w;
     document.getElementById('room-d').value = p.room.d;
@@ -844,8 +846,8 @@ function duplicateSelected() {
   for (let i = 0; i < n; i++) {
     const o = {};
     PROJ_KEYS.forEach(k => { if (src[k] !== undefined) o[k] = JSON.parse(JSON.stringify(src[k])); });
-    o.s = src.s + src.W + (src.fp === 'right' ? fpw(src) : 0) + (o.fp === 'left' ? fpw(o) : 0);
-    if (o.wall === 'back' && o.s + o.W > wallLength + 1) { alert('Копия не помещается на стену. Добавлено копий: ' + i + '.'); break; }
+    o.s = src.s + footW(src);
+    if (o.wall === 'back' && o.s + footW(o) > wallLength + 1) { alert('Копия не помещается на стену. Добавлено копий: ' + i + '.'); break; }
     g = new THREE.Group();
     Object.assign(g.userData, o);
     buildModuleGeometry(g, o.type, o.W, o.H, o.D, o.T, o.Legs_H);
@@ -861,7 +863,7 @@ function kitchenCheck() {
   const out = [], list = modules.map(m => m.userData);
   const name = u => (COST_NAMES[u.type] || u.type) + ' ' + u.W + ' мм';
   const box = u => {
-    const a = u.s - (u.fp === 'left' ? fpw(u) : 0), b = u.s + u.W + (u.fp === 'right' ? fpw(u) : 0);
+    const a = u.s, b = u.s + footW(u);
     const up = layerOf(u) === 'up';
     const y0 = up ? (u.mountY || 0) : 0, y1 = up ? y0 + u.H : (u.Legs_H || 0) + u.H;
     return { a, b, y0, y1 };
@@ -877,6 +879,15 @@ function kitchenCheck() {
       const ox = Math.min(bi.b, bj.b) - Math.max(bi.a, bj.a), oy = Math.min(bi.y1, bj.y1) - Math.max(bi.y0, bj.y0);
       if (ox > 5 && oy > 20) out.push(name(u) + ' и ' + name(v) + ' пересекаются на ' + Math.round(ox) + ' мм.');
     }
+  });
+  if (typeof WINDOWS !== 'undefined') WINDOWS.forEach((w, wi) => {
+    list.forEach(u => {
+      if (u.wall !== w.wall) return;
+      const bj = box(u), ox = Math.min(w.s + w.W, bj.b) - Math.max(w.s, bj.a);
+      if (ox <= 5) return;
+      const top = w.sillH + w.H, oy = Math.min(top, bj.y1) - Math.max(w.sillH - 30, bj.y0);
+      if (oy > 20) out.push('Окно ' + (wi + 1) + ' пересекается с модулем «' + name(u) + '».');
+    });
   });
   return out.slice(0, 12);
 }
@@ -930,13 +941,38 @@ function sheetParts() {
     rec.forEach(p => {
       const key = p.k === 'b' ? 'body' : (p.k === 'f' ? 'front' : 'hdf');
       const w = Math.round(p.w), h = Math.round(p.h);
-      if (w < 5 || h < 5) return;
+      if (w < 5 || h < 5 || p.pl) return;
       for (let q = 0; q < p.q; q++) out[key].push({ w, h, label, n: i + 1 });
     });
   });
   return out;
 }
 
+function plinthRuns(maxLen) {
+  maxLen = maxLen || 2700;
+  const res = [];
+  ['back', 'left', 'right'].forEach(wall => {
+    const list = modules.map(m => m.userData).filter(u => u.wall === wall && layerOf(u) === 'floor' && (u.Legs_H || 0) > 0)
+      .map(u => ({ a: u.s, b: u.s + footW(u), h: u.Legs_H })).sort((x, y) => x.a - y.a);
+    let cur = null;
+    const flush = () => { if (cur) { res.push({ wall, len: Math.round(cur.len), h: cur.h, n: cur.n, from: Math.round(cur.a), to: Math.round(cur.b) }); cur = null; } };
+    list.forEach(it => {
+      const w = it.b - it.a;
+      if (cur && Math.abs(it.a - cur.b) <= 5 && it.h === cur.h && cur.len + w <= maxLen) { cur.len += w; cur.b = it.b; cur.n += 1; }
+      else { flush(); cur = { a: it.a, b: it.b, len: w, h: it.h, n: 1 }; }
+    });
+    flush();
+  });
+  return res;
+}
+function mdfList() {
+  const parts = sheetParts().front, agg = {};
+  parts.forEach(p => { const a = Math.max(p.w, p.h), b = Math.min(p.w, p.h), k = a + '×' + b; (agg[k] = agg[k] || { w: p.h, h: p.w, q: 0, mods: [] }); agg[k].q++; if (agg[k].mods.indexOf(p.n) < 0) agg[k].mods.push(p.n); });
+  const rows = Object.keys(agg).map(k => agg[k]).sort((x, y) => (y.w * y.h) - (x.w * x.h));
+  const pl = {};
+  plinthRuns(2700).forEach(r => { const k = r.len + '×' + r.h; (pl[k] = pl[k] || { len: r.len, h: r.h, q: 0, runs: [] }); pl[k].q++; pl[k].runs.push(r); });
+  return { fronts: rows, plinth: Object.keys(pl).map(k => pl[k]).sort((a, b) => b.len - a.len), runs: plinthRuns(2700) };
+}
 function packSheets(parts, sh, kerf, trim, grain) {
   const SL = sh.L - 2 * trim, SW = sh.W - 2 * trim;
   const items = [], bad = [];
@@ -1001,11 +1037,12 @@ function sheetRender() {
   const body = document.getElementById('sheet-body');
   if (!modules.length) { body.innerHTML = '<div style="padding:20px;text-align:center;color:var(--ink2);">Добавьте модули.</div>'; return; }
   const parts = sheetParts();
-  let h = '<div class="mat-tabs" style="margin-bottom:10px;">' + ['body', 'front', 'hdf'].map(k => '<div class="mat-tab' + (k === sheetTab ? ' active' : '') + '" data-t="' + k + '">' + SHEETS[k].name + ' (' + parts[k].length + ')</div>').join('') + '</div>';
+  let h = '<div class="mat-tabs" style="margin-bottom:10px;">' + ['body', 'front', 'hdf'].map(k => '<div class="mat-tab' + (k === sheetTab ? ' active' : '') + '" data-t="' + k + '">' + (k === 'front' ? 'Фасады МДФ: список' : SHEETS[k].name) + ' (' + parts[k].length + ')</div>').join('') + '</div>';
+  const h0 = h;
   const inp = (id, v, lab) => '<label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;margin-right:10px;">' + lab + ' <input type="number" id="' + id + '" value="' + v + '" style="width:70px;padding:6px;border-radius:8px;border:1px solid #ccc;"></label>';
-  h += '<div style="margin-bottom:8px;">' + inp('sh-L', SHEETS[sheetTab].L, 'Длина') + inp('sh-W', SHEETS[sheetTab].W, 'Ширина') + inp('sh-k', SHEETS.kerf, 'Пропил') + inp('sh-t', SHEETS.trim, 'Обрезка кромки') +
-    '<label style="font-size:12px;"><input type="checkbox" id="sh-g"' + (SHEETS.grain ? ' checked' : '') + '> Фасады: текстура вдоль длинной стороны листа</label></div>';
-  const res = packSheets(parts[sheetTab], SHEETS[sheetTab], SHEETS.kerf, SHEETS.trim, SHEETS.grain && sheetTab === 'front');
+  h += '<div style="margin-bottom:8px;">' + inp('sh-L', SHEETS[sheetTab].L, 'Длина') + inp('sh-W', SHEETS[sheetTab].W, 'Ширина') + inp('sh-k', SHEETS.kerf, 'Пропил') + inp('sh-t', SHEETS.trim, 'Обрезка кромки') + '</div>';
+  if (sheetTab === 'front') { body.innerHTML = h0 + mdfHtml(); body.querySelectorAll('.mat-tab').forEach(t => t.onclick = () => { sheetTab = t.dataset.t; sheetRender(); }); return; }
+  const res = packSheets(parts[sheetTab], SHEETS[sheetTab], SHEETS.kerf, SHEETS.trim, false);
   h += '<div style="padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.45);font-size:14px;">Деталей: <b>' + parts[sheetTab].length + '</b> · листов: <b>' + res.count + '</b> · использование: <b>' + Math.round(res.util * 100) + '%</b> · площадь деталей ' + res.partArea.toFixed(2).replace('.', ',') + ' м²</div>';
   if (res.bad.length) h += '<div style="margin-top:8px;color:#b00;font-size:13px;">Не помещаются в лист: ' + res.bad.slice(0, 6).map(p => p.label + ' ' + p.w + '×' + p.h).join('; ') + '</div>';
   if (res.rem.length) h += '<div style="margin-top:8px;font-size:12px;color:var(--ink2);">Деловые остатки (от 300 мм): ' + res.rem.slice(0, 8).map(r => 'лист ' + r.sheet + ' — ' + r.w + '×' + r.h).join('; ') + '</div>';
@@ -1017,12 +1054,26 @@ function sheetRender() {
   bind('sh-W', e => { SHEETS[sheetTab].W = Math.max(300, +e.value || 2070); });
   bind('sh-k', e => { SHEETS.kerf = Math.max(0, +e.value || 0); });
   bind('sh-t', e => { SHEETS.trim = Math.max(0, +e.value || 0); });
-  bind('sh-g', e => { SHEETS.grain = e.checked; });
+}
+function mdfHtml() {
+  const L = mdfList();
+  const mat = (typeof projFrontType !== 'undefined' ? projFrontType : '') + (document.getElementById('front-name') && document.getElementById('front-name').textContent ? ', ' + document.getElementById('front-name').textContent : '');
+  const td = (t, b) => '<td style="padding:5px 8px;border-top:1px solid rgba(255,255,255,.6);' + (b ? 'font-weight:700;' : '') + '">' + t + '</td>';
+  let h = '<div style="padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.45);font-size:13px;">Фасады МДФ не раскладываются по листам: список деталей передаётся на изготовление. Материал: <b>' + mat + '</b>, толщина 16 мм.</div>';
+  h += '<h3>Фасады</h3><table style="width:100%;border-collapse:collapse;font-size:13px;"><tr><th style="text-align:left;padding:4px 8px;">Высота × ширина, мм</th><th style="text-align:left;padding:4px 8px;">Кол-во</th><th style="text-align:left;padding:4px 8px;">Модули</th></tr>';
+  L.fronts.forEach(r => { h += '<tr>' + td(Math.round(r.w) + ' × ' + Math.round(r.h), true) + td(r.q) + td(r.mods.join(', ')) + '</tr>'; });
+  h += '</table><h3>Цоколь (целиком, до 2700 мм)</h3><table style="width:100%;border-collapse:collapse;font-size:13px;"><tr><th style="text-align:left;padding:4px 8px;">Длина × высота, мм</th><th style="text-align:left;padding:4px 8px;">Кол-во</th><th style="text-align:left;padding:4px 8px;">Из модулей / стена</th></tr>';
+  L.plinth.forEach(r => { h += '<tr>' + td(r.len + ' × ' + r.h, true) + td(r.q) + td(r.runs.map(x => (x.n + ' мод., ' + (COST_WALLS[x.wall] || x.wall))).join('; ')) + '</tr>'; });
+  if (!L.plinth.length) h += '<tr><td colspan="3" style="padding:6px 8px;color:var(--ink2);">Нижних модулей нет.</td></tr>';
+  return h + '</table>';
 }
 function sheetCsv() {
   const parts = sheetParts(); const q = v => '"' + String(v).replace(/"/g, '""') + '"';
-  let csv = '\ufeff' + ['Материал', 'Модуль', 'Длина', 'Ширина', 'Кол-во'].join(';') + '\n';
-  ['body', 'front', 'hdf'].forEach(k => {
+  let csv = '\ufeff' + ['Материал', 'Модуль', 'Длина (высота)', 'Ширина', 'Кол-во'].join(';') + '\n';
+  const ml = mdfList();
+  ml.fronts.forEach(r => { csv += [q('Фасад МДФ'), q('модули ' + r.mods.join(',')), Math.round(r.w), Math.round(r.h), r.q].join(';') + '\n'; });
+  ml.plinth.forEach(r => { csv += [q('Цоколь МДФ'), q(r.runs.map(x => x.n + ' мод.').join('+')), r.len, r.h, r.q].join(';') + '\n'; });
+  ['body', 'hdf'].forEach(k => {
     const agg = {};
     parts[k].forEach(p => { const a = Math.max(p.w, p.h), b = Math.min(p.w, p.h), key = p.label + '|' + a + '|' + b; agg[key] = (agg[key] || 0) + 1; });
     Object.keys(agg).forEach(key => { const [lab, a, b] = key.split('|'); csv += [q(SHEETS[k].name), q(lab), a, b, agg[key]].join(';') + '\n'; });
@@ -1117,10 +1168,11 @@ function runSelfTests() {
     T('фасады углового с двумя дверями дают полную ширину', () => { modules.length = 0; addModule('wallCorner2', 1000, 'left'); const u = selectedModule.userData, w = facadeWidths(u); return Math.abs(w.reduce((a, b) => a + b, 0) + 2 * (w.length + 1) - u.W) < 0.5; });
     T('миграция старых проектов: глубина 320 → 300', () => { const p = { app: 'kitchen', v: 1, modules: [{ type: 'wall1', W: 600, H: 720, D: 320, T: 16, Legs_H: 0, wall: 'back', s: 0 }] }; if ((p.v || 1) < 3) p.modules.forEach(u => { if (/^wall/.test(u.type) && u.D === 320) u.D = 300; }); return p.modules[0].D === 300; });
     T('смета: числа конечные', () => { modules.slice().forEach(m => scene.remove(m)); modules.length = 0; ['door2', 'drawers3', 'wall2', 'sink'].forEach(t => addModule(t, (MODRNG[t] || [600])[0])); const r = costCollect(); return isFinite(r.price) && r.price > 0; });
+    T('цоколь: 600+600 → один 1200, не больше 2700', () => { modules.slice().forEach(m => scene.remove(m)); modules.length = 0; addModule('door1', 600); addModule('door1', 600); const r = plinthRuns(2700); return r.length === 1 && r[0].len === 1200 && plinthRuns(1000).length === 2; });
     T('раскрой: детали не пересекаются и все размещены', () => {
       const parts = sheetParts(); let n = 0;
-      ['body', 'front', 'hdf'].forEach(k => {
-        const res = packSheets(parts[k], SHEETS[k], SHEETS.kerf, SHEETS.trim, SHEETS.grain && k === 'front');
+      ['body', 'hdf'].forEach(k => {
+        const res = packSheets(parts[k], SHEETS[k], SHEETS.kerf, SHEETS.trim, false);
         n += res.bad.length;
         res.sheets.forEach(s => { const its = []; s.shelves.forEach(sf => sf.items.forEach(i => its.push(i))); for (let i = 0; i < its.length; i++) for (let j = i + 1; j < its.length; j++) { const a = its[i], b = its[j]; if (a.px < b.px + b.x && b.px < a.px + a.x && a.py < b.py + b.y && b.py < a.py + a.y) throw new Error('пересечение'); } });
         const placed = res.sheets.reduce((c, s) => c + s.shelves.reduce((d, sf) => d + sf.items.length, 0), 0);
@@ -1138,3 +1190,118 @@ function runSelfTests() {
 }
 function _exportOrigInner() { return _exportOrig.call(null); }
 if (typeof location !== 'undefined' && /[?&]test=1/.test(location.search)) setTimeout(() => console.log(runSelfTests().join('\n')), 1500);
+
+// ================= v8.20: отдельные кнопки отделки, окна =================
+const WINDOWS = [];
+let winSel = -1;
+const winGroup = new THREE.Group();
+scene.add(winGroup);
+const winMatFrame = { white: 0xf4f4f0, brown: 0x6b4a30, anthracite: 0x3b3f45 };
+function winDefaults() { return { wall: 'back', s: 800, W: 1400, H: 1400, sillH: 900, sillD: 300, frame: 'white' }; }
+function winLen(w) { return w.wall === 'back' ? wallLength : roomDepth; }
+function winClamp(w) {
+  w.W = Math.max(400, Math.min(winLen(w), w.W || 1400)); w.H = Math.max(400, Math.min(roomHeight - 100, w.H || 1400));
+  w.sillH = Math.max(0, Math.min(roomHeight - w.H - 20, w.sillH)); w.sillD = Math.max(0, Math.min(800, w.sillD));
+  w.s = Math.max(0, Math.min(winLen(w) - w.W, w.s));
+}
+function winBuild(w) {
+  winClamp(w);
+  const g = new THREE.Group();
+  const fm = new THREE.MeshStandardMaterial({ color: winMatFrame[w.frame] || 0xf4f4f0, roughness: 0.5 });
+  const box = (sx, sy, sz, x, y, z, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat); m.position.set(x, y, z); m.raycast = () => {}; m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
+  const f = 60, dz = 70;
+  box(w.W, f, dz, w.W / 2, f / 2, dz / 2, fm); box(w.W, f, dz, w.W / 2, w.H - f / 2, dz / 2, fm);
+  box(f, w.H - 2 * f, dz, f / 2, w.H / 2, dz / 2, fm); box(f, w.H - 2 * f, dz, w.W - f / 2, w.H / 2, dz / 2, fm);
+  box(f * 0.7, w.H - 2 * f, dz - 10, w.W / 2, w.H / 2, (dz - 10) / 2, fm);
+  const gl = new THREE.Mesh(new THREE.PlaneGeometry(w.W - 2 * f, w.H - 2 * f), new THREE.MeshStandardMaterial({ color: 0xbfd9ee, transparent: true, opacity: 0.35, roughness: 0.05, side: THREE.DoubleSide, depthWrite: false }));
+  gl.position.set(w.W / 2, w.H / 2, dz / 2); gl.raycast = () => {}; g.add(gl);
+  if (w.sillD > 0) box(w.W + 100, 30, w.sillD, w.W / 2, -15, w.sillD / 2, new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.4 }));
+  if (w.wall === 'left') { g.rotation.y = Math.PI / 2; g.position.set(0, w.sillH, w.s + w.W); }
+  else if (w.wall === 'right') { g.rotation.y = -Math.PI / 2; g.position.set(wallLength, w.sillH, w.s); }
+  else g.position.set(w.s, w.sillH, 0);
+  return g;
+}
+let winKey = '';
+function winRebuild(force) {
+  const key = JSON.stringify([WINDOWS, wallLength, roomDepth, roomHeight]);
+  if (!force && key === winKey) return;
+  winKey = key;
+  while (winGroup.children.length) { const c = winGroup.children[0]; winGroup.remove(c); }
+  WINDOWS.forEach(w => winGroup.add(winBuild(w)));
+}
+setInterval(() => { try { winRebuild(false); } catch (e) {} }, 400);
+function winApply(arr) { WINDOWS.length = 0; (arr || []).forEach(w => WINDOWS.push(Object.assign(winDefaults(), w))); winSel = WINDOWS.length ? 0 : -1; winRebuild(true); try { winUiRender(); } catch (e) {} }
+
+const winDet = document.createElement('details');
+winDet.className = 'acc';
+winDet.innerHTML = '<summary>Окна</summary><div class="acc-body"><div id="win-list" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;"></div><button class="btn-small" id="win-add" style="width:100%;margin-bottom:8px;">+ Добавить окно</button><div id="win-form" style="display:none;"></div></div>';
+document.getElementById('right-panel').appendChild(winDet);
+function winField(id, lab, val, min, max, step) {
+  return '<div class="control-group"><label>' + lab + ': <span id="' + id + '-v">' + val + '</span> мм</label><input type="range" id="' + id + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '"></div>';
+}
+function winUiRender() {
+  const list = document.getElementById('win-list'), form = document.getElementById('win-form');
+  list.innerHTML = '';
+  WINDOWS.forEach((w, i) => { const b = document.createElement('div'); b.className = 'mat-tab' + (i === winSel ? ' active' : ''); b.textContent = 'Окно ' + (i + 1); b.onclick = () => { winSel = i; winUiRender(); }; list.appendChild(b); });
+  const w = WINDOWS[winSel];
+  if (!w) { form.style.display = 'none'; return; }
+  form.style.display = 'block';
+  form.innerHTML = '<div class="control-group"><label>Стена</label><div class="mat-tabs three">' + [['back', 'Задняя'], ['left', 'Левая'], ['right', 'Правая']].map(x => '<div class="mat-tab' + (w.wall === x[0] ? ' active' : '') + '" data-w="' + x[0] + '">' + x[1] + '</div>').join('') + '</div></div>' +
+    winField('win-s', 'Положение вдоль стены', Math.round(w.s), 0, winLen(w), 10) + winField('win-w', 'Ширина окна', w.W, 400, Math.min(winLen(w), 3000), 10) + winField('win-h', 'Высота окна', w.H, 400, Math.min(roomHeight - 100, 2400), 10) +
+    winField('win-sh', 'Высота подоконника от пола', w.sillH, 0, 1500, 10) + winField('win-sd', 'Глубина подоконника', w.sillD, 0, 800, 10) +
+    '<div class="control-group"><label>Цвет рамы</label><div class="mat-tabs three">' + [['white', 'Белый'], ['brown', 'Коричневый'], ['anthracite', 'Антрацит']].map(x => '<div class="mat-tab' + (w.frame === x[0] ? ' active' : '') + '" data-f="' + x[0] + '">' + x[1] + '</div>').join('') + '</div></div>' +
+    '<button class="btn-delete" id="win-del">Удалить окно</button>';
+  form.querySelectorAll('[data-w]').forEach(e => e.onclick = () => { w.wall = e.dataset.w; winClamp(w); winRebuild(true); winUiRender(); });
+  form.querySelectorAll('[data-f]').forEach(e => e.onclick = () => { w.frame = e.dataset.f; winRebuild(true); winUiRender(); });
+  const bind = (id, key) => { const e = document.getElementById(id); e.oninput = () => { w[key] = parseInt(e.value, 10); document.getElementById(id + '-v').textContent = e.value; winClamp(w); winRebuild(true); }; };
+  bind('win-s', 's'); bind('win-w', 'W'); bind('win-h', 'H'); bind('win-sh', 'sillH'); bind('win-sd', 'sillD');
+  document.getElementById('win-del').onclick = () => { WINDOWS.splice(winSel, 1); winSel = WINDOWS.length ? 0 : -1; winRebuild(true); winUiRender(); };
+}
+document.getElementById('win-add').onclick = () => {
+  const w = winDefaults(); w.s = Math.max(0, (wallLength - w.W) / 2); WINDOWS.push(w); winSel = WINDOWS.length - 1; winRebuild(true); winUiRender();
+};
+winUiRender();
+
+// ---- кнопки отделки вместо одного меню ----
+const FIN_SECS = {
+  facade: ['Фасад', ['Материал и цвет фасадов']],
+  corpus: ['Корпус', ['Задняя стенка (ЛХДФ)', 'Корпус']],
+  hw: ['Фурнитура', ['Ручки', 'Фурнитура']],
+  ct: ['Столешница', ['Столешница']],
+  interior: ['Интерьер', ['Интерьер', 'Окна']]
+};
+let finKey = 'facade';
+const finBar = document.createElement('div');
+finBar.id = 'fin-bar';
+finBar.style.cssText = 'position:absolute;top:16px;right:16px;z-index:12;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;max-width:min(420px,60vw);';
+Object.keys(FIN_SECS).forEach(k => {
+  const b = document.createElement('button'); b.className = 'btn-small'; b.dataset.k = k; b.textContent = FIN_SECS[k][0];
+  b.style.cssText = 'min-height:44px;padding:0 14px;font-weight:700;border-radius:999px;';
+  b.onclick = () => { if (finKey === k && document.getElementById('right-panel').style.display !== 'none') { toggleRight(false); finMark(); } else finShow(k); };
+  finBar.appendChild(b);
+});
+document.body.appendChild(finBar);
+const finStyle = document.createElement('style');
+finStyle.textContent = '#show-right{display:none!important}#fin-bar .btn-small.on{background:linear-gradient(180deg,#ffb27a,#e8610a);color:#fff}#right-panel{top:72px!important;max-height:calc(100dvh - 160px)!important}';
+(document.head || document.body).appendChild(finStyle);
+function finMark() { const open = document.getElementById('right-panel').style.display !== 'none'; finBar.querySelectorAll('button').forEach(b => b.classList.toggle('on', open && b.dataset.k === finKey)); }
+function finShow(key) {
+  finKey = key;
+  const panel = document.getElementById('right-panel'), cfg = FIN_SECS[key];
+  panel.querySelectorAll(':scope > details.acc').forEach(d => {
+    const t = d.querySelector('summary').textContent.trim(), on = cfg[1].indexOf(t) >= 0;
+    d.style.display = on ? '' : 'none'; if (on) d.open = true;
+  });
+  const h2 = panel.querySelector('.right-head h2'); if (h2) h2.textContent = cfg[0];
+  toggleRight(true); finMark();
+}
+toggleRight = function (show) {
+  document.getElementById('right-panel').style.display = show ? 'flex' : 'none';
+  const sr = document.getElementById('show-right'); if (sr) sr.style.display = 'none';
+  updateViewOffset(); finMark();
+};
+(function () {
+  const sp = setPresent;
+  setPresent = function (on) { sp(on); finBar.style.display = on ? 'none' : 'flex'; if (!on && window.innerWidth >= 1200) finShow(finKey); };
+})();
+if (window.innerWidth >= 1200) finShow('facade'); else toggleRight(false);
