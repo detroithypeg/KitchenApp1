@@ -123,6 +123,18 @@ body input:is([type=text],[type=number],[type=search]),body select{background:#2
 body .btn-sub,body .hint-bar{color:var(--ink2)}
 body button:focus-visible,body summary:focus-visible{outline:2px solid #82bfff;outline-offset:2px}
 @media(max-width:600px){body #fab-group{right:8px;bottom:8px;gap:4px}body #fab-group .fab-btn{width:37px;height:37px;min-height:37px;font-size:17px}}
+
+#ct-decors.ct-quartz-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+#ct-decors .ct-decor-card{display:flex;flex-direction:column;justify-content:flex-start;gap:6px;min-width:0;padding:6px;line-height:1.2;overflow-wrap:anywhere}
+.ct-decor-swatch{display:block;width:100%;height:56px;overflow:hidden;border-radius:10px}
+.ct-decor-swatch img{display:block;width:100%;height:100%;object-fit:cover}
+
+#milling-grid .milling-card{display:flex;flex-direction:column;gap:6px;min-width:0;padding:8px 4px;line-height:1.2;overflow-wrap:anywhere}
+#milling-grid svg{width:44px;height:58px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.milling-note{color:var(--ink2);font-size:12px;line-height:1.4}
+
+#solid-grid button{flex-direction:column;gap:6px;padding:8px;min-width:0}
+#solid-grid img{width:100%;height:100px;object-fit:contain;image-rendering:auto}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
@@ -485,8 +497,8 @@ window.addEventListener('error', function (e) {
 </script>
 <script src="app1.js?v=8.23"></script>
 <script src="app2.js?v=8.23"></script>
-<script src="app3.js?v=8.23"></script>
-<script src="app4.js?v=8.23-ui1"></script>
+<script src="app3.js?v=8.23-quartz1"></script>
+<script src="app4.js?v=8.23-solid1"></script>
 <script>
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>

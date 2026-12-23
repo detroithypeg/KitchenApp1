@@ -1,3 +1,29 @@
+
+const MILLING = [
+ ['plain','Без фрезеровки',''],
+ ['shaker','Шейкер','M14 13H46V67H14Z'],
+ ['double','Двойная рамка','M12 11H48V69H12Z M18 17H42V63H18Z'],
+ ['arch','Арочная рамка','M14 66V30Q14 15 30 12Q46 15 46 30V66Z'],
+ ['vertical','Вертикальные канавки',Array.from({length:7},(_,i)=>`M${12+i*6} 12V68`).join(' ')],
+ ['horizontal','Горизонтальные линии',Array.from({length:8},(_,i)=>`M10 ${12+i*8}H50`).join(' ')],
+ ['wave','Волна',Array.from({length:5},(_,i)=>`M${14+i*8} 10q8 8 0 15t0 15t0 15t0 15`).join(' ')],
+ ['diagonal','Диагональ','M10 28L28 10 M10 44L44 10 M10 60L50 20 M16 70L50 36 M32 70L50 52']
+];
+const WOODS = ['Бук', 'Ясень', 'Дуб'];
+let solidWood = '', solidModel = '';
+function solidRestore(front) {
+ solidWood = WOODS.includes(front && front.wood) ? front.wood : '';
+ solidModel = /^S(0[1-9]|1[0-6])$/.test(front && front.solidModel || '') ? front.solidModel : '';
+ document.querySelectorAll('#solid-grid button, #solid-woods button').forEach(b => { const on = b.dataset.wood === solidWood || b.dataset.model === solidModel; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
+}
+let millingId = 'plain';
+function millingSet(id) {
+ millingId = MILLING.some(m => m[0] === id) ? id : 'plain';
+ document.querySelectorAll('#milling-grid button').forEach(b => {
+  const active = b.dataset.milling === millingId;
+  b.classList.toggle('active', active); b.setAttribute('aria-pressed', String(active));
+ });
+}
 // ===== app4.js: смета (расчёт себестоимости) =====
 // ВАЖНО: цены по умолчанию условные. Замените их своими на вкладке «Цены».
 
@@ -495,7 +521,7 @@ function projGather(name) {
     windows: (typeof WINDOWS !== 'undefined') ? WINDOWS.map(w => Object.assign({}, w)) : [],
     room: { w: wallLength, d: roomDepth, h: roomHeight },
     hardware: { hinge: currentHinge, drawer: currentDrawer, handle: currentHandle },
-    front: { type: projFrontType, brand: mdfBrand, rough: doorMat.roughness },
+    front: { wood: solidWood, solidModel, milling: millingId, type: projFrontType, brand: mdfBrand, rough: doorMat.roughness },
     surf: JSON.parse(JSON.stringify(projSurf)),
     handleMat: { color: handleMat.color.getHex(), roughness: handleMat.roughness, metalness: handleMat.metalness },
     ct: { on: CT.on, type: CT.type, thick: CT.thick, decor: CT.decor, overhang: CT.overhang, splash: CT.splash, texScale: CT.texScale },
@@ -504,6 +530,8 @@ function projGather(name) {
 }
 
 function projClear() {
+  millingSet('plain');
+  solidRestore(null);
   modules.slice().forEach(m => scene.remove(m));
   modules.length = 0;
   selectModule(null);
@@ -513,6 +541,8 @@ function projApply(p) {
   if (!p || p.app !== 'kitchen' || !Array.isArray(p.modules)) throw new Error('Это не файл проекта кухни');
   if ((p.v || 1) < 3) p.modules.forEach(u => { if (/^wall/.test(u.type || '') && u.D === 320) u.D = 300; });
   projClear();
+  millingSet(p.front && p.front.milling);
+  solidRestore(p.front);
   if (typeof winApply === 'function') winApply(p.windows || []);
   if (p.room) {
     document.getElementById('room-w').value = p.room.w;
@@ -1281,9 +1311,27 @@ document.getElementById('win-add').onclick = () => {
 };
 winUiRender();
 
+
+const solidDetails = document.createElement('details');
+solidDetails.className = 'acc';
+solidDetails.innerHTML = '<summary>Фасады из массива</summary><div class="acc-body"><h3>Порода дерева</h3><div id="solid-woods" class="mat-tabs three"></div><h3>Модель фасада</h3><div id="solid-grid" class="mat-tabs"></div><p class="milling-note">Фото поставщика. S01–S16 — временные номера. Доступность модели в выбранной породе нужно подтвердить. Выбор сохраняется, но не меняет 3D или экспорт.</p></div>';
+document.getElementById('right-panel').append(solidDetails);
+for (const wood of WOODS) {
+ const b = document.createElement('button'); b.type = 'button'; b.className = 'mat-tab'; b.dataset.wood = wood; b.textContent = wood;
+ b.onclick = () => solidRestore({wood, solidModel}); solidDetails.querySelector('#solid-woods').append(b);
+}
+for (let i=1;i<=16;i++) {
+ const id = 'S' + String(i).padStart(2,'0');
+ const b = document.createElement('button'); b.type = 'button'; b.className = 'mat-tab'; b.dataset.model = id;
+ const img = document.createElement('img'); img.src = 'textures/solid-fronts/' + id + '.jpg'; img.loading = 'lazy'; img.alt = '';
+ b.append(img,id); b.onclick = () => solidRestore({wood:solidWood, solidModel:id}); solidDetails.querySelector('#solid-grid').append(b);
+}
+solidRestore(null);
+
 // ---- кнопки отделки вместо одного меню ----
 const FIN_SECS = {
   facade: ['Фасад', ['Материал и цвет фасадов']],
+  solid: ['Массив', ['Фасады из массива']],
   corpus: ['Корпус', ['Задняя стенка (ЛХДФ)', 'Корпус']],
   hw: ['Фурнитура', ['Ручки', 'Фурнитура']],
   ct: ['Столешница', ['Столешница']],
