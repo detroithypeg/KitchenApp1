@@ -51,7 +51,8 @@ const PRICE_DEFS = [
     ['hinge_hettich', 'Петля Hettich', 'шт.', 350],
     ['hinge_hafele', 'Петля Häfele (цена не задана)', 'шт.', 150],
     ['handle', 'Ручка', 'шт.', 350],
-    ['gola_m', 'Профиль Гола (условная цена)', 'м.п.', 600],
+    ['gola_m', 'Профиль Gola Balance L / вертикальный', 'м.п.', 860],
+    ['gola_c', 'Профиль Gola Balance C', 'м.п.', 1120],
     ['leg', 'Ножка цоколя', 'шт.', 40],
     ['confirm', 'Евровинт (конфирмат 7х50)', 'шт.', 2.7],
     ['drawer_antaro', 'Ящик: Blum TANDEMBOX antaro (комплект)', 'шт.', 4500],
@@ -106,7 +107,7 @@ function costHingeCount(h) { const H = Math.round(h) + 4; return H < 1000 ? 2 : 
 
 function costModule(u, P, rec) {
   const W = u.W, H = u.H, D = u.D, T = u.T, L = u.Legs_H;
-  const r = { body: 0, front: 0, hdf: 0, edgeF: 0, edgeB: 0, hinges: 0, handles: 0, gola: 0, drawers: 0, legs: 0, lift: 0, liftN: 0, confirm: 0, glass: 0, prof: 0, grilles: 0, apron: 0, cuts: 0, hoodT: 0, hoodF: 0, drawerKey: DRAWER_PRICE[drawerSysId(u)] || 'drawer_boyard' };
+  const r = { body: 0, front: 0, hdf: 0, edgeF: 0, edgeB: 0, hinges: 0, handles: 0, gola: 0, golaC: 0, drawers: 0, legs: 0, lift: 0, liftN: 0, confirm: 0, glass: 0, prof: 0, grilles: 0, apron: 0, cuts: 0, hoodT: 0, hoodF: 0, drawerKey: DRAWER_PRICE[drawerSysId(u)] || 'drawer_boyard' };
   const a = (w, h) => w * h / 1e6, mm = v => v / 1000;
   const up = (layerOf(u) === 'up');
   const body = (w, h, q) => { r.body += a(w, h); if (rec) rec.push({ k: 'b', w: w, h: h / (q || 1), q: q || 1 }); };
@@ -220,7 +221,7 @@ function costModule(u, P, rec) {
   if (topOf(u) !== 'none') r.cuts = 1;
   if (typeof u.handleCount === 'number') r.handles = (u.handle === 'none' || (!u.handle && currentHandle === 'none')) ? 0 : u.handleCount;
   if (typeof u.hingeCount === 'number') r.hinges = u.hingeCount;
-  if (/^gola/.test(u.handle || currentHandle)) { r.handles = 0; r.gola = u.golaM || 0; }
+  if (/^gola/.test(u.handle || currentHandle)) { r.handles = 0; r.gola = (u.golaL || 0) + (u.golaOther || 0); r.golaC = u.golaC || 0; }
   return r;
 }
 
@@ -230,7 +231,7 @@ function costCalc(P, frontKey, mods, ctInfo, hingeKey, drawerKey, drawerName, hi
   const cutF = (frontKey.indexOf('front_panel') === 0);
   const ctOn = !!(ctInfo && ctInfo.area > 0);
   const w = 1 + P.waste / 100;
-  const tot = { body: 0, front: 0, hdf: 0, edgeF: 0, edgeB: 0, hinges: 0, handles: 0, gola: 0, drawers: 0, legs: 0, lift: 0, liftN: 0, confirm: 0, glass: 0, prof: 0, grilles: 0, apron: 0, cuts: 0, hoodT: 0, hoodF: 0 };
+  const tot = { body: 0, front: 0, hdf: 0, edgeF: 0, edgeB: 0, hinges: 0, handles: 0, gola: 0, golaC: 0, drawers: 0, legs: 0, lift: 0, liftN: 0, confirm: 0, glass: 0, prof: 0, grilles: 0, apron: 0, cuts: 0, hoodT: 0, hoodF: 0 };
   const byKey = {};
   const perModule = [];
   mods.forEach(u => {
@@ -238,7 +239,7 @@ function costCalc(P, frontKey, mods, ctInfo, hingeKey, drawerKey, drawerName, hi
     Object.keys(tot).forEach(k => { tot[k] += r[k]; });
     if (r.drawers) byKey[r.drawerKey] = (byKey[r.drawerKey] || 0) + r.drawers;
     const sum = r.body * w * P.ldsp_body + r.front * w * P[frontKey] + r.hdf * w * P.hdf +
-      r.body * P.cut_body + (cutF ? r.front * P.cut_front : 0) + r.hinges * P[hingeKey] + r.handles * P.handle + r.gola * (P.gola_m != null ? P.gola_m : 600) +
+      r.body * P.cut_body + (cutF ? r.front * P.cut_front : 0) + r.hinges * P[hingeKey] + r.handles * P.handle + r.gola * (P.gola_m != null ? P.gola_m : 860) + r.golaC * (P.gola_c != null ? P.gola_c : 1120) +
       r.drawers * (P[r.drawerKey] || P[drawerKey]) + r.grilles * P.grille + r.hoodT * P.hood_tel + r.hoodF * P.hood_flush + r.apron * P.apron_m2 + (ctOn ? r.cuts * P.ct_cut : 0) + r.legs * P.leg + r.confirm * P.confirm + r.lift + r.glass * P.glass_m2 + r.prof * P.alu_frame_m;
     perModule.push({ u, sum });
   });
@@ -251,7 +252,8 @@ function costCalc(P, frontKey, mods, ctInfo, hingeKey, drawerKey, drawerName, hi
     ['Фурнитура', 'Петли' + (hingeName ? ': ' + hingeName : ''), tot.hinges, 'шт.', P[hingeKey]],
     ['Фурнитура', 'Евровинты', tot.confirm, 'шт.', P.confirm],
     ['Фурнитура', 'Ручки', tot.handles, 'шт.', P.handle],
-    ['Фурнитура', 'Профиль Гола', tot.gola, 'м.п.', P.gola_m != null ? P.gola_m : 600],
+    ['Фурнитура', 'Профиль Gola Balance L (RP051) и вертикальные', tot.gola, 'м.п.', P.gola_m != null ? P.gola_m : 860],
+    ['Фурнитура', 'Профиль Gola Balance C (RP050)', tot.golaC, 'м.п.', P.gola_c != null ? P.gola_c : 1120],
     ['Фурнитура', 'Ножки', tot.legs, 'шт.', P.leg],
     ['Фурнитура', 'Подъёмные механизмы', tot.liftN, 'шт.', tot.liftN ? tot.lift / tot.liftN : 0],
     ['Материалы', 'Стекло и зеркало витрин', tot.glass, 'м²', P.glass_m2],
@@ -499,7 +501,7 @@ function mdfBuild() {
 
 
 // ===== Проекты: сохранение и загрузка =====
-const PROJ_KEYS = ['glass', 'frame', 'type', 'W', 'H', 'D', 'T', 'Legs_H', 'side', 'wall', 's', 'fp', 'upper', 'upperHandle', 'lift', 'liftH', 'liftMech', 'liftOpen', 'shelves', 'shelfGap', 'shelfStep', 'mountY', 'apron', 'handle', 'fpW', 'inner', 'ds', 'nl', 'dh', 'dhk', 'bt', 'satDepth', 'facades', 'grille', 'grilleOn', 'hood', 'hoodCost', 'dwHandle'];
+const PROJ_KEYS = ['glass', 'frame', 'type', 'W', 'H', 'D', 'T', 'Legs_H', 'side', 'wall', 's', 'fp', 'upper', 'upperHandle', 'lift', 'liftH', 'liftMech', 'liftOpen', 'shelves', 'shelfGap', 'shelfStep', 'mountY', 'apron', 'handle', 'handlePrev', 'fpW', 'inner', 'ds', 'nl', 'dh', 'dhk', 'bt', 'satDepth', 'facades', 'grille', 'grilleOn', 'hood', 'hoodCost', 'dwHandle'];
 const PROJ_STORE = 'kitchenProjects_v1', PROJ_AUTO = 'kitchenAutosave_v1';
 let projFrontType = 'МДФ Пленка';
 const projSurf = { door: { color: 0xc49a62, decor: null }, body: { color: 0xf1f2f6, decor: null }, hdf: { color: 0xc9b79a, decor: null } };
@@ -948,7 +950,7 @@ function reportHardware() {
     const u = m.userData, r = costModule(u, costPrices);
     if (hs) add('Петли ' + hs.brand + ' ' + hs.name, r.hinges); else add('Петли', r.hinges);
     const hId = u.handle || currentHandle, ht = HANDLE_TYPES.find(x => x.id === hId);
-    if (/^gola/.test(hId)) add('Профиль Гола: ' + (ht ? ht.name : hId), r.gola, 'м.п.');
+    if (/^gola/.test(hId)) { add('Boyard Gola Balance L (RP051) и вертикальный, м.п.', r.gola, 'м.п.'); add('Boyard Gola Balance C (RP050), м.п.', r.golaC, 'м.п.'); }
     else if (r.handles > 0 && hId !== 'none') add('Ручки: ' + (ht ? ht.name : hId), r.handles);
     if (r.drawers > 0 && (u.type !== 'wallPull')) { const ds = HARDWARE.drawer.find(x => x.id === drawerSysId(u)); add('Ящики ' + (ds ? ds.brand + ' ' + ds.name : ''), r.drawers); }
     if (r.liftN > 0) { const o = LIFT_OPTIONS.find(x => x.id === u.liftMech); add('Подъёмный механизм' + (o && o.id !== 'none' ? ' ' + o.brand + ' ' + o.name : ''), r.liftN); }
@@ -1510,3 +1512,21 @@ toggleRight = function (show) {
 })();
 if (window.innerWidth >= 1200) finShow('facade'); else toggleRight(false);
 
+(function golaCheckbox() {
+  const sel = document.getElementById('mod-handle'); if (!sel) return;
+  const row = document.createElement('div'); row.className = 'control-group';
+  row.innerHTML = '<label class="check-row"><input type="checkbox" id="mod-gola"><span>Профиль Gola вместо ручки (Boyard)</span></label><div class="milling-note" id="mod-gola-note"></div>';
+  sel.closest('.control-group').after(row);
+  const cb = row.querySelector('input');
+  cb.addEventListener('change', () => {
+    modUpdate(u => { if (cb.checked) { if (!/^gola/.test(u.handle || '')) u.handlePrev = u.handle || ''; u.handle = 'gola'; } else { u.handle = u.handlePrev || null; u.handlePrev = ''; } });
+  });
+  const orig = window.updateExtraUI;
+  window.updateExtraUI = function (mod) {
+    const r = orig.apply(this, arguments);
+    const u = mod && mod.userData, on = !!u && /^gola/.test(u.handle || currentHandle || '') && !!u.handle;
+    cb.checked = !!u && /^gola/.test(u.handle || '');
+    document.getElementById('mod-gola-note').textContent = u && cb.checked ? 'Фасады ниже на ' + Math.round(GOLA.L.cut - 1 - GOLA.L.overlap - 2) + ' мм под L-профиль, между фасадами зазор ' + GOLA.gap + ' мм под C; в боковинах вырезы 26 мм.' : '';
+    return r;
+  };
+})();

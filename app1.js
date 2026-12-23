@@ -558,7 +558,7 @@ function cloneGLB(url, targetLen, mat) {
 const HANDLE_TYPES = [
   { id: 'bar', name: 'Скоба-рейлинг' }, { id: 'knob', name: 'Кнопка' },
   { id: 'edge', name: 'Профиль-планка' }, { id: 'wide', name: 'Скоба широкая' }, { id: 'none', name: 'Без ручки' },
-  { id: 'gola', name: 'Гола: автоподбор по модулю' }, { id: 'gola-l', name: 'Гола L: горизонтальная сверху' }, { id: 'gola-c', name: 'Гола C: между фасадами' },
+  { id: 'gola', name: 'Гола Boyard: автоподбор (L / C / вертикальная)' }, { id: 'gola-l', name: 'Гола Boyard L (RP051): сверху' }, { id: 'gola-c', name: 'Гола Boyard C (RP050): между фасадами' },
   { id: 'gola-v', name: 'Гола вертикальная боковая' }, { id: 'gola-w', name: 'Гола для навесных: снизу' }
 ];
 if (typeof HANDLE_GLBS !== 'undefined') HANDLE_GLBS.forEach((h, i) => HANDLE_TYPES.push({ id: 'glb:' + i, name: h.name, glb: h }));
@@ -612,23 +612,107 @@ function golaStrip(parent, mesh, kind, cx) {
   const right = cx > mx, ex = mx + (right ? 1 : -1) * (f.w / 2 - 9), sx = mx + (right ? 1 : -1) * (f.w / 2 - 22);
   add(18, f.h, 4, ex, my, zf, handleMat); add(8, f.h, 1, sx, my, zf + 0.5, golaDark); return f.h;
 }
+
+const GOLA = { L: { h: 56.5, cut: 57.5, depth: 26, overlap: 23 }, C: { h: 73, cut: 73.5, depth: 26, overlap: 23 }, gap: 27, r: 5 };
+function golaProfileShape(kind) {
+  const L = kind === 'L', pts = L
+    ? [[0,56.5],[25.5,56.5],[25.5,0],[6,0],[6,5],[7.5,5],[7.5,1.5],[24,1.5],[24,55],[0,55]]
+    : [[6,73],[25.5,73],[25.5,0],[6,0],[6,5],[7.5,5],[7.5,1.5],[24,1.5],[24,71.5],[7.5,71.5],[7.5,68],[6,68]];
+  return pts;
+}
+function golaSideShape(D, y0, y1, notches) {
+  const R = GOLA.r, dz = GOLA.L.depth, pts = [[0, y0], [D, y0]];
+  const arc = (cx, cy, a0, a1) => { for (let i = 0; i <= 4; i++) { const a = a0 + (a1 - a0) * i / 4; pts.push([cx + R * Math.cos(a), cy + R * Math.sin(a)]); } };
+  notches.slice().sort((p, q) => p[0] - q[0]).forEach(([a, b]) => {
+    a = Math.max(a, y0); b = Math.min(b, y1);
+    pts.push([D, a]);
+    arc(D - dz + R, a + R, -Math.PI / 2, -Math.PI);
+    if (b >= y1 - 0.01) { pts.push([D - dz, y1]); return; }
+    pts.push([D - dz, b - R]); arc(D - dz + R, b - R, Math.PI, Math.PI / 2); pts.push([D, b]);
+  });
+  const last = notches.some(n => Math.min(n[1], y1) >= y1 - 0.01);
+  if (!last) pts.push([D, y1]);
+  pts.push([0, y1]);
+  return pts;
+}
+function golaExtrude(pts, x0, x1, mat) {
+  const clean = pts.filter((p, i) => i === 0 || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) > 0.01);
+  const sh = new THREE.Shape(clean.map(p => new THREE.Vector2(p[0], p[1])));
+  const g = new THREE.ExtrudeGeometry(sh, { depth: x1 - x0, bevelEnabled: false, curveSegments: 4 });
+  g.rotateY(-Math.PI / 2); g.translate(x1, 0, 0);
+  const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 1000, uv.getY(i) / 1000);
+  const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true;
+  if (mat === bodyMat) { const e = new THREE.LineSegments(new THREE.EdgesGeometry(g, 30), edgeMat); e.raycast = () => {}; m.add(e); }
+  return m;
+}
 function golaFinish(group) {
   const c = buildCtx, ud = group && group.userData;
   if (!ud) return;
-  if (!c || !c.pending.length) { ud.golaM = 0; return; }
+  ud.golaL = 0; ud.golaC = 0; ud.golaOther = 0; ud.golaM = 0;
+  if (!c || !c.pending.length) return;
   const items = c.pending.map(p => { const mesh = p.parent.children.find(o => o.isMesh && o.fsize && o.material === doorMat); return mesh ? { p, mesh, f: mesh.fsize, x: p.parent.position.x + mesh.position.x, y: p.parent.position.y + mesh.position.y } : null; }).filter(Boolean);
-  let total = 0;
+  const horizontal = [], strips = [];
   items.forEach(it => {
     let kind = { 'gola-l': 'L', 'gola-c': 'C', 'gola-v': 'V', 'gola-w': 'W' }[it.p.hid];
-    if (!kind) {
-      if (c.isUp) kind = 'W';
-      else if (c.tall && it.p.orient === 'v') kind = 'V';
-      else if (it.p.orient === 'v') kind = 'L';
-      else { const top = it.y + it.f.h / 2; kind = items.some(o => o !== it && Math.abs((o.y - o.f.h / 2) - top) < 70 && Math.abs(o.x - it.x) < (o.f.w + it.f.w) / 2) ? 'C' : 'L'; }
-    }
-    total += golaStrip(it.p.parent, it.mesh, kind, it.p.cx);
+    if (!kind) kind = c.isUp ? 'W' : (c.tall && it.p.orient === 'v') ? 'V' : 'H';
+    if (c.isUp) kind = 'W';
+    if (kind === 'L' || kind === 'C') kind = 'H';
+    (kind === 'H' ? horizontal : strips).push(Object.assign(it, { kind }));
   });
-  ud.golaM = total / 1000;
+  strips.forEach(it => { const len = golaStrip(it.p.parent, it.mesh, it.kind, it.p.cx); ud.golaOther += len / 1000; });
+  if (horizontal.length && group.userData.W) {
+    const W = ud.W, T = ud.T, D = ud.D, y0 = ud.Legs_H + T, y1 = ud.Legs_H + ud.H;
+    const rows = [];
+    horizontal.forEach(it => {
+      const top = it.y + it.f.h / 2, bot = it.y - it.f.h / 2;
+      let row = rows.find(r => Math.abs(r.top - top) < 3 && Math.abs(r.bot - bot) < 3);
+      if (!row) rows.push(row = { top, bot, items: [], nt: top, nb: bot });
+      row.items.push(it);
+    });
+    rows.sort((a, b) => b.top - a.top);
+    const profiles = [], dropL = GOLA.L.cut - 1 - GOLA.L.overlap - 2;
+    rows.forEach((r, i) => {
+      const above = rows[i - 1], g = above ? above.bot - r.top : 99;
+      if (above && g < 15) {
+        const s = Math.max(0, (GOLA.gap - g) / 2);
+        r.nt = r.top - s; above.nb = above.bot + s;
+        const center = (r.nt + above.nb) / 2;
+        profiles.push({ kind: 'C', ya: center - GOLA.C.h / 2, yb: center + GOLA.C.h / 2 });
+      } else {
+        r.nt = r.top - dropL;
+        const lim = r.top + 2;
+        profiles.push({ kind: 'L', ya: lim - GOLA.L.h, yb: lim });
+      }
+    });
+    rows.forEach(r => r.items.forEach(it => { const nt = r.nt, nb = r.nb, parentY = it.p.parent.position.y; it.mesh.scale.y = (nt - nb) / it.f.h; it.mesh.position.y = (nt + nb) / 2 - parentY; }));
+    const topLimit = y1;
+    group.traverse(o => {
+      if (o.isMesh && o.fsize && o.material === doorMat && o.fsize.d >= 12 && !horizontal.some(it => it.mesh === o)) {
+        const ay = (o.parent ? o.parent.position.y : 0) + o.position.y + o.fsize.h / 2;
+        if (ay >= topLimit - 6 && profiles.some(p => p.kind === 'L' && p.yb >= topLimit - 6)) { const dd = dropL; o.scale.y = (o.fsize.h - dd) / o.fsize.h; o.position.y -= dd / 2; }
+      }
+    });
+    const notches = profiles.map(p => [p.ya - 0.5 + (p.kind === 'L' ? GOLA.L.h - GOLA.L.cut : 0), p.yb + (p.kind === 'L' ? 0 : 0.5)]);
+    notches.forEach((n, i) => { if (profiles[i].kind === 'L') { n[0] = profiles[i].yb - GOLA.L.cut; n[1] = profiles[i].yb; } else { n[0] = profiles[i].ya - 0.25; n[1] = profiles[i].yb + 0.25; } });
+    const sides = []; const rails = [];
+    group.traverse(o => { if (o.isMesh && o.fsize && o.material === bodyMat) { const f = o.fsize; if (Math.abs(f.w - T) < 0.1 && Math.abs(f.d - D) < 0.1 && f.h > 200) sides.push(o); else if (f.d === 80 && o.position.z > D / 2 && profiles.some(p => p.kind === 'L' && p.yb >= topLimit - 6)) rails.push(o); } });
+    rails.forEach(o => { o.visible = false; if (o.parent) o.parent.remove(o); });
+    sides.forEach(o => {
+      const f = o.fsize, sy0 = o.position.y - f.h / 2, sy1 = o.position.y + f.h / 2, x = o.position.x - f.w / 2;
+      const pts = golaSideShape(D, sy0, sy1, notches.filter(n => n[1] > sy0 && n[0] < sy1));
+      const m = golaExtrude(pts, x, x + f.w, bodyMat);
+      m.position.set(0, 0, 0); m.userData = o.userData; m.fsize = null;
+      const idx = group.userData.interactiveObjects ? group.userData.interactiveObjects.indexOf(o) : -1;
+      if (idx >= 0) group.userData.interactiveObjects[idx] = m;
+      o.parent.add(m); o.parent.remove(o);
+    });
+    profiles.forEach(p => {
+      const pts = golaProfileShape(p.kind).map(q => [D - q[0], p.ya + q[1] + (p.kind === 'L' ? 0 : 0)]);
+      const m = golaExtrude(pts, T, W - T, handleMat); m.raycast = () => {}; m.userData.gola = true; group.add(m);
+      if (p.kind === 'L') ud.golaL += (W - 2 * T) / 1000; else ud.golaC += (W - 2 * T) / 1000;
+    });
+  }
+  ud.golaM = ud.golaL + ud.golaC + ud.golaOther;
 }
 
 // ---- фурнитура ----
@@ -1186,7 +1270,7 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
   const liftMech = old.liftMech || 'none', liftOpen = old.liftOpen || 'handle';
   const shelves = (old.shelves !== undefined) ? old.shelves : true;
   const shelfGap = old.shelfGap || 340, shelfStep = old.shelfStep || 10;
-  group.userData = { type, W, H, D, T, Legs_H, side, wall, s, fp, upper, upperHandle, lift, liftH, liftMech, liftOpen, shelves, shelfGap, shelfStep, mountY, glass, frame, apron, handle, fpW, inner, ds: ds0, nl, dh, dhk, bt, satDepth, facades, grille, grilleOn, hood, hoodCost, dwHandle, interactiveObjects: [] };
+  group.userData = { type, W, H, D, T, Legs_H, side, wall, s, fp, upper, upperHandle, lift, liftH, liftMech, liftOpen, handlePrev: old.handlePrev || '', shelves, shelfGap, shelfStep, mountY, glass, frame, apron, handle, fpW, inner, ds: ds0, nl, dh, dhk, bt, satDepth, facades, grille, grilleOn, hood, hoodCost, dwHandle, interactiveObjects: [] };
   buildHandleId = handle;
   buildCtx = { type, H, Legs_H, isUp, tall: isTall(type), pending: [] };
   const gt = geoType(type, W), Df = D + FACADE_GAP;
