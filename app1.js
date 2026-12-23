@@ -613,7 +613,7 @@ function golaStrip(parent, mesh, kind, cx) {
   add(18, f.h, 4, ex, my, zf, handleMat); add(8, f.h, 1, sx, my, zf + 0.5, golaDark); return f.h;
 }
 
-const GOLA = { L: { h: 56.5, cut: 57.5, depth: 26, overlap: 23 }, C: { h: 73, cut: 73.5, depth: 26, overlap: 23 }, gap: 27, r: 5 };
+const GOLA = { L: { h: 56.5, cut: 57.5, depth: 26, overlap: 23 }, C: { h: 73, cut: 73.5, depth: 26, overlap: 23 }, gap: 27, r: 5, drop: 30 };
 function golaProfileShape(kind) {
   const L = kind === 'L', pts = L
     ? [[0,56.5],[25.5,56.5],[25.5,0],[6,0],[6,5],[7.5,5],[7.5,1.5],[24,1.5],[24,55],[0,55]]
@@ -670,19 +670,12 @@ function golaFinish(group) {
       row.items.push(it);
     });
     rows.sort((a, b) => b.top - a.top);
-    const profiles = [], dropL = GOLA.L.cut - 1 - GOLA.L.overlap - 2;
+    const profiles = [], dropL = GOLA.drop;
     rows.forEach((r, i) => {
       const above = rows[i - 1], g = above ? above.bot - r.top : 99;
-      if (above && g < 15) {
-        const s = Math.max(0, (GOLA.gap - g) / 2);
-        r.nt = r.top - s; above.nb = above.bot + s;
-        const center = (r.nt + above.nb) / 2;
-        profiles.push({ kind: 'C', ya: center - GOLA.C.h / 2, yb: center + GOLA.C.h / 2 });
-      } else {
-        r.nt = r.top - dropL;
-        const lim = r.top + 2;
-        profiles.push({ kind: 'L', ya: lim - GOLA.L.h, yb: lim });
-      }
+      r.nt = r.top - dropL;
+      if (above && g < 15) { const ya = r.nt - GOLA.C.overlap; profiles.push({ kind: 'C', ya, yb: ya + GOLA.C.h }); }
+      else { const lim = r.top + 2; profiles.push({ kind: 'L', ya: lim - GOLA.L.h, yb: lim }); }
     });
     rows.forEach(r => r.items.forEach(it => { const nt = r.nt, nb = r.nb, parentY = it.p.parent.position.y; it.mesh.scale.y = (nt - nb) / it.f.h; it.mesh.position.y = (nt + nb) / 2 - parentY; }));
     const topLimit = y1;

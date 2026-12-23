@@ -933,6 +933,7 @@ function kitchenCheck() {
       if (oy > 20) out.push('Окно ' + (wi + 1) + ' пересекается с модулем «' + name(u) + '».');
     });
   });
+  if (modules.some(m => m.userData.type === 'dishwasher') && list.some(u => layerOf(u) === 'floor' && !isTall(u.type) && (u.Legs_H || 0) + u.H !== 880)) out.push('С посудомойкой нижняя база должна быть 880 мм без столешницы (ножки 100 + короб 780).');
   return out.slice(0, 12);
 }
 const _exportOrig = exportFullKitchenToBazis;
@@ -1526,7 +1527,23 @@ if (window.innerWidth >= 1200) finShow('facade'); else toggleRight(false);
     const r = orig.apply(this, arguments);
     const u = mod && mod.userData, on = !!u && /^gola/.test(u.handle || currentHandle || '') && !!u.handle;
     cb.checked = !!u && /^gola/.test(u.handle || '');
-    document.getElementById('mod-gola-note').textContent = u && cb.checked ? 'Фасады ниже на ' + Math.round(GOLA.L.cut - 1 - GOLA.L.overlap - 2) + ' мм под L-профиль, между фасадами зазор ' + GOLA.gap + ' мм под C; в боковинах вырезы 26 мм.' : '';
+    document.getElementById('mod-gola-note').textContent = u && cb.checked ? 'Каждый фасад с профилем ниже на ' + GOLA.drop + ' мм по высоте; в боковинах вырезы 26 мм.' : '';
     return r;
   };
+})();
+
+// ---- посудомойка: общая высота нижней базы 880 мм без столешницы (ножки 100 + короб 780) ----
+const DW_BASE_H = 780, DW_LEGS = 100;
+function dwHeightApply() {
+  if (!Array.isArray(modules) || !modules.some(m => m.userData.type === 'dishwasher')) return false;
+  let changed = false;
+  modules.forEach(m => { const u = m.userData; if (layerOf(u) === 'floor' && !isTall(u.type) && (u.H !== DW_BASE_H || u.Legs_H !== DW_LEGS)) { u.H = DW_BASE_H; u.Legs_H = DW_LEGS; changed = true; } });
+  if (changed) { try { rebuildAll(); } catch (e) {} }
+  return changed;
+}
+(function () {
+  const add = window.addModule;
+  if (typeof add === 'function') window.addModule = function () { const r = add.apply(this, arguments); dwHeightApply(); return r; };
+  const pa = window.projApply;
+  if (typeof pa === 'function') window.projApply = function () { const r = pa.apply(this, arguments); dwHeightApply(); return r; };
 })();
