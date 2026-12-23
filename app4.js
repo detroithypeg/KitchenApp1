@@ -1,14 +1,5 @@
 
-const MILLING = [
- ['plain','Без фрезеровки',''],
- ['shaker','Шейкер','M14 13H46V67H14Z'],
- ['double','Двойная рамка','M12 11H48V69H12Z M18 17H42V63H18Z'],
- ['arch','Арочная рамка','M14 66V30Q14 15 30 12Q46 15 46 30V66Z'],
- ['vertical','Вертикальные канавки',Array.from({length:7},(_,i)=>`M${12+i*6} 12V68`).join(' ')],
- ['horizontal','Горизонтальные линии',Array.from({length:8},(_,i)=>`M10 ${12+i*8}H50`).join(' ')],
- ['wave','Волна',Array.from({length:5},(_,i)=>`M${14+i*8} 10q8 8 0 15t0 15t0 15t0 15`).join(' ')],
- ['diagonal','Диагональ','M10 28L28 10 M10 44L44 10 M10 60L50 20 M16 70L50 36 M32 70L50 52']
-];
+const MILLING = [["plain", "Гладкий", ""], ["shaker", "Шейкер", "M14 13H46V67H14Z"], ["classic", "Классическая филёнка", "M13 11H47V69H13Z M16 15H44V65H16Z"], ["double", "Двойная рамка", "M12 11H48V69H12Z M18 17H42V63H18Z"], ["arch", "Арочная рамка", "M14 66V21Q30 9 46 21V66Z"], ["vertical", "Вертикальные канавки", "M10 8V72 M15 8V72 M20 8V72 M25 8V72 M30 8V72 M35 8V72 M40 8V72 M45 8V72 M50 8V72"], ["wave", "Волна", "M10 8V72 M17 8V72 M24 8V72 M31 8V72 M38 8V72 M45 8V72"], ["framed", "Рамка с рифлением", "M14 13H46V67H14Z M18 16V64 M22 16V64 M26 16V64 M30 16V64 M34 16V64 M38 16V64 M42 16V64"]];
 const WOODS = ['Бук', 'Ясень', 'Дуб'];
 let solidWood = '', solidModel = '';
 function solidRestore(front) {
@@ -17,8 +8,15 @@ function solidRestore(front) {
  document.querySelectorAll('#solid-grid button, #solid-woods button').forEach(b => { const on = b.dataset.wood === solidWood || b.dataset.model === solidModel; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); });
 }
 let millingId = 'plain';
+function millingSync() {
+ const mdf = /^МДФ (Пленка|Плёнка|Эмаль)$/.test(projFrontType);
+ mdfRelief.value = mdf ? Math.max(0, MILLING.findIndex(m => m[0] === millingId)) : 0;
+ const note = document.getElementById('mdf-milling-note');
+ if (note) note.textContent = mdf ? 'Рельеф для 3D-просмотра; не меняет смету или экспорт в Базис.' : 'Для показа рельефа выбери МДФ плёнку или эмаль в меню «Фасад».';
+}
 function millingSet(id) {
  millingId = MILLING.some(m => m[0] === id) ? id : 'plain';
+ millingSync();
  document.querySelectorAll('#milling-grid button').forEach(b => {
   const active = b.dataset.milling === millingId;
   b.classList.toggle('active', active); b.setAttribute('aria-pressed', String(active));
@@ -740,6 +738,7 @@ document.getElementById('proj-close').onclick = projClose;
   if (typeof origMat === 'function') {
     window.setMaterialType = function (tab, type) {
       projFrontType = type;
+      millingSync();
       costFrontType = (type === 'МДФ Панели') ? 'front_panel_' + mdfBrand : (MAP[type] || 'front_film');
       const r = origMat(tab, type);
       if (type === 'МДФ Панели') mdfBuild();
@@ -1328,9 +1327,21 @@ for (let i=1;i<=16;i++) {
 }
 solidRestore(null);
 
+const mdfDetails = document.createElement('details');
+mdfDetails.className = 'acc';
+mdfDetails.innerHTML = '<summary>Фрезеровки МДФ</summary><div class="acc-body"><div id="milling-grid" class="mat-tabs"></div><p id="mdf-milling-note" class="milling-note"></p></div>';
+document.getElementById('right-panel').append(mdfDetails);
+for (const [id,label,path] of MILLING) {
+ const b = document.createElement('button'); b.type='button'; b.className='mat-tab milling-card'; b.dataset.milling=id;
+ b.innerHTML=`<svg viewBox="0 0 60 80" aria-hidden="true"><rect x="5" y="4" width="50" height="72" rx="4"/><path d="${path}"/></svg>`;
+ b.append(label); b.onclick=()=>millingSet(id); mdfDetails.querySelector('#milling-grid').append(b);
+}
+millingSet(millingId);
+
 // ---- кнопки отделки вместо одного меню ----
 const FIN_SECS = {
   facade: ['Фасад', ['Материал и цвет фасадов']],
+  mdf: ['Фрезеровка МДФ', ['Фрезеровки МДФ']],
   solid: ['Массив', ['Фасады из массива']],
   corpus: ['Корпус', ['Задняя стенка (ЛХДФ)', 'Корпус']],
   hw: ['Фурнитура', ['Ручки', 'Фурнитура']],

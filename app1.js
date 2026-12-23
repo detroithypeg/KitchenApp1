@@ -81,6 +81,38 @@ scene.add(dirLight);
 // ---- материалы ----
 const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf1f2f6, roughness: 0.5 });
 const doorMat = new THREE.MeshStandardMaterial({ color: 0xc49a62, roughness: 0.5 });
+
+const mdfRelief = { value: 0 };
+doorMat.defaultAttributeValues = { color:[1,1,1], uv:[0,0], uv2:[0,0], mdfFace:[0,0,0] };
+doorMat.extensions = { derivatives: true };
+doorMat.onBeforeCompile = shader => {
+ shader.uniforms.mdfProfile = mdfRelief;
+ shader.vertexShader = 'attribute vec3 mdfFace; varying vec3 vMdfFace;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvMdfFace = mdfFace;');
+ shader.fragmentShader = `uniform float mdfProfile; varying vec3 vMdfFace;
+float mdfGroove(float x,float w){return 1.0-smoothstep(0.0,w,abs(x));}
+float mdfHeight(vec2 p,float k){
+ vec2 a=min(p,1.0-p);
+ float f=min(a.x,a.y), frame=smoothstep(.15,.19,f);
+ if(k<1.5) return -3.0*frame;
+ if(k<2.5) return -1.6*smoothstep(.12,.15,f)-2.4*smoothstep(.18,.22,f);
+ if(k<3.5) return -2.0*(mdfGroove(f-.12,.015)+mdfGroove(f-.19,.015));
+ if(k<4.5){float top=.85-.37*pow(abs(p.x-.5),2.0); float ar=min(min(a.x,p.y),top-p.y);return -3.0*smoothstep(.14,.18,ar);}
+ float m=smoothstep(.035,.07,f);
+ if(k<5.5) return -2.3*m*mdfGroove(fract(p.x*12.0)-.5,.34);
+ if(k<6.5) return -1.8*m*(.5+.5*cos(p.x*50.2655));
+ return -2.3*frame-1.6*smoothstep(.19,.22,f)*mdfGroove(fract(p.x*12.0)-.5,.35);
+}
+` + shader.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+float mdfH=mdfHeight(vMdfFace.xy,mdfProfile)*vMdfFace.z;
+vec3 mdfDx=dFdx(-vViewPosition), mdfDy=dFdy(-vViewPosition);
+vec3 mdfRx=cross(mdfDy,normal), mdfRy=cross(normal,mdfDx);
+float mdfDet=dot(mdfDx,mdfRx);
+vec3 mdfGradient=sign(mdfDet)*(dFdx(mdfH)*mdfRx+dFdy(mdfH)*mdfRy);
+if(mdfProfile>0.5 && vMdfFace.z>0.5 && abs(mdfDet)>0.000001){
+ normal=normalize(abs(mdfDet)*normal-mdfGradient);
+ diffuseColor.rgb*=1.0+0.035*mdfH;
+}`);
+};
 const hdfMat = new THREE.MeshLambertMaterial({ color: 0xc9b79a });
 const legMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.2, metalness: 0.8 });
 const handleMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.3, metalness: 0.6 });
@@ -320,9 +352,14 @@ function clampSides() {
 }
 
 // ---- примитивы ----
-function makeBox(w, h, d, mat, x, y, z, parent) {
+function makeBox(w, h, d, mat, x, y, z, parent, relief = false) {
   const geo = new THREE.BoxGeometry(w, h, d);
   const uv = geo.attributes.uv;
+  if (relief) {
+    const coords = new Float32Array(uv.count * 3);
+    for (let i = 16; i < 20; i++) coords.set([uv.getX(i), uv.getY(i), 1], i*3);
+    geo.setAttribute('mdfFace', new THREE.BufferAttribute(coords, 3));
+  }
   const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
   for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) {
     const i = f * 4 + v;
@@ -785,7 +822,7 @@ function buildLiftRig(group, pivot, W, T, D, yTop, mechId) {
 function addDrawerUnit(group, W, D, T, baseY, frontH, frontW, ds) {
   const dGroup = new THREE.Group();
   dGroup.position.set(0, baseY, D + FACADE_GAP);
-  const front = makeBox(frontW, frontH, T, doorMat, (W - frontW) / 2, 0, 0, dGroup);
+  const front = makeBox(frontW, frontH, T, doorMat, (W - frontW) / 2, 0, 0, dGroup, true);
   makeHandle(dGroup, 'h', W / 2, frontH / 2, Math.min(200, W - 100));
   const boxD = D - 50, boxH = Math.max(80, frontH - 50), boxW = W - 2 * T - 40;
   const startX = T + 20, startY = 12, startZ = -boxD;
@@ -814,7 +851,7 @@ function addDrawerUnit(group, W, D, T, baseY, frontH, frontW, ds) {
 function addDoorLeaf(group, pivotX, pivotY, leafX, leafW, leafH, T, D, hingeSide, handleX, handleY, openAngle) {
   const pv = new THREE.Group();
   pv.position.set(pivotX, pivotY, D + FACADE_GAP);
-  const door = makeBox(leafW, leafH, T, doorMat, leafX, 0, 0, pv);
+  const door = makeBox(leafW, leafH, T, doorMat, leafX, 0, 0, pv, true);
   makeHandle(pv, 'v', handleX, handleY, 140);
   addHinges(pv, hingeSide, leafH);
   group.add(pv);
@@ -1056,7 +1093,7 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
       makeBox(W - 2 * T, T, D, bodyMat, T, yTop - 2 - liftH - 1.5 - T / 2, 0, group);
       const pF = new THREE.Group();
       pF.position.set(2, yTop - 2, Df);
-      const dF = makeBox(W - 4, liftH, T, doorMat, 0, -liftH, 0, pF);
+      const dF = makeBox(W - 4, liftH, T, doorMat, 0, -liftH, 0, pF, true);
       if (liftOpen === 'handle') {
         makeHandle(pF, 'h', (W - 4) / 2, -liftH + 50, Math.min(200, W - 100));
       } else {
@@ -1145,8 +1182,8 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
       const hf = (fH - 3) / 2;
       const p1 = new THREE.Group(); p1.position.set(2, Legs_H + H - 2, Df);
       const p2 = new THREE.Group(); p2.position.set(0, -hf - 3, 0);
-      const f1 = makeBox(W - 4, hf, T, doorMat, 0, -hf, 0, p1);
-      const f2 = makeBox(W - 4, hf, T, doorMat, 0, -hf, 0, p2);
+      const f1 = makeBox(W - 4, hf, T, doorMat, 0, -hf, 0, p1, true);
+      const f2 = makeBox(W - 4, hf, T, doorMat, 0, -hf, 0, p2, true);
       makeHandle(p2, 'h', (W - 4) / 2, -hf + 50, Math.min(200, W - 100));
       p1.add(p2); group.add(p1);
       p2.userData = { isOpen: false, targetAngle: 0, openAngle: 3.0, type: 'flap' };
@@ -1156,7 +1193,7 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
       group.userData.interactiveObjects.push(f1, f2);
     } else if (motion === 'parallel') {
       const pf = new THREE.Group(); pf.position.set(0, Legs_H, Df);
-      const ff = makeBox(W - 4, fH, T, doorMat, 2, 2, 0, pf);
+      const ff = makeBox(W - 4, fH, T, doorMat, 2, 2, 0, pf, true);
       makeHandle(pf, 'h', W / 2, 50, Math.min(200, W - 100));
       group.add(pf);
       pf.userData = { isOpen: false, type: 'slide', baseY: Legs_H, baseZ: Df, targetY: 0, targetZ: 0, openY: fH * 0.85, openZ: 0 };
@@ -1165,7 +1202,7 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
     } else {
       const pF = new THREE.Group();
       pF.position.set(2, Legs_H + H - 2, Df);
-      const dF = makeBox(W - 4, fH, T, doorMat, 0, -fH, 0, pF);
+      const dF = makeBox(W - 4, fH, T, doorMat, 0, -fH, 0, pF, true);
       makeHandle(pF, 'h', (W - 4) / 2, -fH + 50, Math.min(200, W - 100));
       group.add(pF);
       pF.userData = { isOpen: false, targetAngle: 0, openAngle: (motion === 'upover') ? -3.3 : -1.75, type: 'flap' };
@@ -1194,7 +1231,7 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
   } else if (type === 'wallPull') {
     const fHt = H - 4, bd = D - 60, bw = W - 2 * T - 40;
     const pg = new THREE.Group(); pg.position.set(0, Legs_H, Df);
-    const fc = makeBox(W - 4, fHt, T, doorMat, 2, 2, 0, pg);
+    const fc = makeBox(W - 4, fHt, T, doorMat, 2, 2, 0, pg, true);
     makeHandle(pg, 'h', W / 2, 50, Math.min(200, W - 100));
     makeBox(8, fHt - 40, bd, railMat, T + 20, 20, -bd, pg);
     makeBox(8, fHt - 40, bd, railMat, W - T - 28, 20, -bd, pg);
@@ -1298,7 +1335,7 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
     [yb + 55, yb + Math.round(ih * 0.5)].forEach(y => { const arm = cyl(Math.min(120, iw / 2 - 30), 5, applDarkMat); arm.position.set(x0 + iw / 2, y, z0 + dpt / 2); group.add(arm); });
     const pv = new THREE.Group();
     pv.position.set(2, Legs_H + 2, Df);
-    const fc = makeBox(W - 4, H - 4, T, doorMat, 0, 0, 0, pv);
+    const fc = makeBox(W - 4, H - 4, T, doorMat, 0, 0, 0, pv, true);
     const liner = makeBox(W - 44, H - 84, 8, applSteelMat, 20, 40, -8, pv);
     makeHandle(pv, 'h', (W - 4) / 2, (dwHandle === 'top') ? H - 64 : (H - 4) / 2, Math.min(300, W - 150));
     group.add(pv);
