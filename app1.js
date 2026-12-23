@@ -385,15 +385,57 @@ function boraBars(root,w,h,z) {
  group.raycast=()=>{};root.add(group);
 }
 
-function boraIridaGeometry(w,h,d) {
- const r=70, bevel=4, iw=w-2*r, ih=h-2*r;
- const positions=[], uvs=[];
- const rect=(x,y,z)=>[[-x,-y,z],[x,-y,z],[x,y,z],[-x,y,z]];
- const outer=rect(w/2,h/2,d/2), back=rect(w/2,h/2,-d/2), lip=rect(iw/2+bevel,ih/2+bevel,d/2), recess=rect(iw/2,ih/2,d/2-5), hole=rect(iw/2,ih/2,-d/2);
- const quad=(a,b,c,e)=>{for(const p of [a,b,c,a,c,e]){positions.push(...p);uvs.push((p[0]+w/2)/1000,(p[1]+h/2)/1000);}};
- for(let i=0;i<4;i++){const j=(i+1)%4;quad(outer[i],outer[j],lip[j],lip[i]);quad(lip[i],lip[j],recess[j],recess[i]);quad(recess[i],recess[j],hole[j],hole[i]);quad(back[j],back[i],hole[i],hole[j]);quad(back[i],back[j],outer[j],outer[i]);}
- if(boraFront.insert === 'panel'){quad(...recess);quad(hole[3],hole[2],hole[1],hole[0]);}
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.computeVertexNormals();return g;
+
+const BORA_MODELS = {
+ adel:{n:'Адель',t:20,r:80,pr:[[0,10],[66,10],[70,9],[74,7],[80,5]],pe:0,pf:0,bw:0,ins:1},
+ irida:{n:'Ирида',t:20,r:70,pr:[[0,9],[1,10],[38,10],[44,8.6],[50,9.4],[56,8.8],[62,6],[70,4]],pe:-1,pf:3,bw:22,ins:1},
+ annet:{n:'Аннет',t:20,r:70,pr:[[0,9],[1,10],[38,10],[44,8.6],[50,9.4],[56,8.8],[62,6],[70,4]],pe:-1,pf:3,bw:22,ins:1},
+ afrodita:{n:'Афродита',t:20,r:70,pr:[[0,9],[1,10],[6,10],[7,8.8],[9,8.8],[10,10],[38,10],[44,8.6],[50,9.4],[56,8.8],[62,6],[70,4]],pe:-1,pf:3,bw:22,ins:1},
+ gratsiya:{n:'Грация',t:20,r:70,pr:[[0,9],[1,10],[6,10],[7,8.8],[9,8.8],[10,10],[38,10],[44,8.6],[50,9.4],[56,8.8],[62,6],[70,4]],pe:-1,pf:3,bw:22,ins:1},
+ arka:{n:'Арка',t:20,r:60,pr:[[0,10],[1,10],[8,10],[12,7.8],[20,9.5],[44,9.5],[52,6.5],[60,4]],pe:-1,pf:3,bw:18,sag:28,ins:1},
+ ferrera:{n:'Феррера',t:20,r:88,pr:[[0,10],[4,10],[10,10],[16,7],[22,9.5],[34,9.5],[44,8],[54,9],[64,7.5],[76,5.5],[88,3.5]],pe:-1,pf:3,bw:24,ins:1},
+ milano:{n:'Милано',t:21,r:21,pr:[[0,10.5],[8,10.5],[8.8,9.2],[21,9.2]],pe:8.6,pf:8.6,bw:0},
+ bergamo:{n:'Бергамо',t:21,r:21,pr:[[0,10.5],[8,10.5],[8.8,9.2],[21,9.2]],pe:8.6,pf:8.6,bw:0},
+ reechny:{n:'Реечный',t:24,r:52,pr:[[0,12],[52,12]],slats:1},
+ ilvento:{n:'Ильвенто',t:22,r:60,pr:[[0,11],[60,11]],louver:1},
+ palermo:{n:'Палермо',t:20,slab:1},
+ parma:{n:'Парма ДекШпон',t:20,slab:1}
+};
+function boraBuilder() {
+ const P=[],U=[]; const v=(x,y,z)=>{P.push(x,y,z);U.push((x+500)/1000,(y+500)/1000);};
+ return {P,U,tri(a,b,c){v(...a);v(...b);v(...c);},quad(a,b,c,d){this.tri(a,b,c);this.tri(a,c,d);},
+  box(x0,x1,y0,y1,z0,z1){const A=[x0,y0,z1],B=[x1,y0,z1],C=[x1,y1,z1],D=[x0,y1,z1],E=[x0,y0,z0],F=[x1,y0,z0],G=[x1,y1,z0],H=[x0,y1,z0];this.quad(A,B,C,D);this.quad(F,E,H,G);this.quad(E,A,D,H);this.quad(B,F,G,C);this.quad(D,C,G,H);this.quad(E,F,B,A);},
+  geometry(){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.computeVertexNormals();return g;}};
+}
+function boraRing(w,h,i,sag,r) {
+ const a=w/2-i,b=h/2-i,pts=[[-a,-b],[a,-b]],M=sag?14:1;
+ for(let k=0;k<=M;k++){const x=a-(2*a)*k/M,u=Math.max(0,1-Math.pow(x/(w/2),2));pts.push([x,h/2-i+(sag?sag*(i/r)*u:0)]);}
+ return pts;
+}
+function boraFrontData(id,w,h,d,insert) {
+ const m=BORA_MODELS[id],B=boraBuilder(),t=m.t,hz=t/2;
+ const slab=()=>{B.box(-w/2,w/2,-h/2,h/2,-hz,hz);};
+ if(m.slab){slab(); if(id==='palermo'){const ring=(i,z)=>boraRing(w,h,i,0,1).map(p=>[p[0],p[1],z]);const pr=[[26,10],[28,15.5],[32,15.5],[34,10]];for(let k=0;k<pr.length-1;k++){const A=ring(pr[k][0],pr[k][1]),C=ring(pr[k+1][0],pr[k+1][1]);for(let j=0;j<A.length;j++){const n=(j+1)%A.length;B.quad(A[j],A[n],C[n],C[j]);}}}return {geo:B.geometry(),hole:null};}
+ const r=m.r; if(w<2*r+60||h<2*r+60) return null;
+ const rings=m.pr.map(p=>({i:p[0],z:p[1]*t/20,pts:boraRing(w,h,p[0],m.sag||0,r)}));
+ const N=rings[0].pts.length,pt=(k,j)=>[rings[k].pts[j][0],rings[k].pts[j][1],rings[k].z];
+ const back=(k,j)=>[rings[k].pts[j][0],rings[k].pts[j][1],-hz];
+ for(let k=0;k<rings.length-1;k++)for(let j=0;j<N;j++){const n=(j+1)%N;B.tri(pt(k,j),pt(k,n),pt(k+1,n));B.tri(pt(k,j),pt(k+1,n),pt(k+1,j));}
+ const last=rings.length-1,zIn=rings[last].z,zBottom=(m.pe!==undefined?m.pe:0);
+ for(let j=0;j<N;j++){const n=(j+1)%N,Fj=pt(0,j),Fn=pt(0,n),Kj=back(0,j),Kn=back(0,n);B.tri(Fj,Kj,Kn);B.tri(Fj,Kn,Fn);}
+ const wallLow=insert==='panel'||m.slats||m.louver?Math.min(zBottom,-hz):-hz;
+ for(let j=0;j<N;j++){const n=(j+1)%N,Fj=pt(last,j),Fn=pt(last,n),Kj=[Fj[0],Fj[1],wallLow],Kn=[Fn[0],Fn[1],wallLow];B.tri(Fj,Kn,Kj);B.tri(Fj,Fn,Kn);}
+ const op=boraRing(w,h,r,m.sag||0,r);
+ if(m.slats){const a=w/2-r,y0=-(h/2-r),y1=h/2-r,pitch=32;const n=Math.max(2,Math.round((2*a)/pitch));const pw=(2*a-14*n)/(n+1);for(let q=0;q<n;q++){const x0=-a+pw*(q+1)+14*q;B.box(x0,x0+14,y0,y1,-6.5,6.5);}B.box(-a,a,y0+(y1-y0)*0.38-20,y0+(y1-y0)*0.38+20,-7,-1);}
+ else if(m.louver){const a=w/2-r,y0=-(h/2-r),y1=h/2-r,pitch=24,n=Math.max(3,Math.floor((y1-y0)/pitch)),ang=35*Math.PI/180,L=34,T=5,uy=Math.cos(ang),uz=Math.sin(ang);for(let q=0;q<n;q++){const yc=y0+(q+.5)*(y1-y0)/n;const pts=[[-1,-1],[1,-1],[1,1],[-1,1]].map(s=>[yc+s[0]*L/2*uy-s[1]*T/2*uz,s[0]*L/2*uz+s[1]*T/2*uy]);const x0=-a,x1=a,[p0,p1,p2,p3]=pts;B.quad([x0,p0[0],p0[1]],[x0,p1[0],p1[1]],[x1,p1[0],p1[1]],[x1,p0[0],p0[1]]);B.quad([x0,p1[0],p1[1]],[x0,p2[0],p2[1]],[x1,p2[0],p2[1]],[x1,p1[0],p1[1]]);B.quad([x0,p2[0],p2[1]],[x0,p3[0],p3[1]],[x1,p3[0],p3[1]],[x1,p2[0],p2[1]]);B.quad([x0,p3[0],p3[1]],[x0,p0[0],p0[1]],[x1,p0[0],p0[1]],[x1,p3[0],p3[1]]);}}
+ else if(insert==='panel'){
+  const bw=m.bw||0,top=boraRing(w,h,r+bw,m.sag?m.sag*0.45:0,r);
+  const pe=m.pe,pf=m.pf;
+  if(bw){for(let j=0;j<N;j++){const n=(j+1)%N;B.tri([op[j][0],op[j][1],pe],[op[n][0],op[n][1],pe],[top[n][0],top[n][1],pf]);B.tri([op[j][0],op[j][1],pe],[top[n][0],top[n][1],pf],[top[j][0],top[j][1],pf]);}}
+  const base=bw?top:op,zf=bw?pf:pe,c=[base.reduce((s,p)=>s+p[0],0)/N,base.reduce((s,p)=>s+p[1],0)/N,zf];
+  for(let j=0;j<N;j++){const n=(j+1)%N;B.tri(c,[base[j][0],base[j][1],zf],[base[n][0],base[n][1],zf]);}
+ }
+ return {geo:B.geometry(),hole:insert==='panel'||m.slats||m.louver?null:{pts:op,z:-1}};
 }
 function makeBox(w, h, d, mat, x, y, z, parent, relief = false) {
   const geo = new THREE.BoxGeometry(w, h, d);
@@ -408,19 +450,20 @@ function makeBox(w, h, d, mat, x, y, z, parent, relief = false) {
     const i = f * 4 + v;
     uv.setXY(i, uv.getX(i) * dims[f][0] / 1000, uv.getY(i) * dims[f][1] / 1000);
   }
-  const irida = relief && boraFront.model === 'irida' && w > 150 && h > 150 && d > 6;
-  const mesh = new THREE.Mesh(irida ? boraIridaGeometry(w,h,d) : geo, mat);
-  if(irida){
+  const bm = relief && boraFront.model && BORA_MODELS[boraFront.model] && d > 6 ? boraFrontData(boraFront.model, w, h, d, BORA_MODELS[boraFront.model].ins ? boraFront.insert : 'panel') : null;
+  const mesh = new THREE.Mesh(bm ? bm.geo : geo, mat);
+  if (bm) {
     geo.dispose();
-    if(boraFront.insert !== 'panel'){
-      const pane=new THREE.Mesh(new THREE.BoxGeometry(w-140,h-140,4),boraGlass);
-      mesh.add(pane);
-      boraBars(mesh,w-140,h-140,d/2-5);
+    if (bm.hole) {
+      const sh = new THREE.Shape(bm.hole.pts.map(p => new THREE.Vector2(p[0], p[1])));
+      const pane = new THREE.Mesh(new THREE.ShapeGeometry(sh), boraGlass);
+      pane.position.z = bm.hole.z; pane.raycast = () => {}; mesh.add(pane);
+      if (boraFront.insert !== 'glass') boraBars(mesh, w - 2 * BORA_MODELS[boraFront.model].r, h - 2 * BORA_MODELS[boraFront.model].r, bm.hole.z + 2);
     }
   }
   mesh.castShadow = true; mesh.receiveShadow = true;
   mesh.position.set(x + w / 2, y + h / 2, z + d / 2);
-  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry), edgeMat);
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, bm ? 38 : 1), edgeMat);
   edges.raycast = () => {};
   mesh.add(edges);
   parent.add(mesh);

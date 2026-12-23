@@ -1313,18 +1313,18 @@ winUiRender();
 
 
 function boraSet(model, insert, redraw = true) {
- boraFront.model = model === 'irida' ? 'irida' : '';
+ boraFront.model = Object.prototype.hasOwnProperty.call(BORA_MODELS, model) ? model : '';
  boraFront.insert = insert === 'glass' || Object.prototype.hasOwnProperty.call(boraPatterns,insert) ? insert : 'panel';
  document.querySelectorAll('#bora-model button,#bora-insert button').forEach(b=>{
   const active = b.dataset.boraModel === boraFront.model || b.dataset.boraInsert === boraFront.insert;
   b.classList.toggle('active',active); b.setAttribute('aria-pressed',String(active));
  });
- const group=document.getElementById('bora-insert'); if(group) group.hidden=!boraFront.model;
+ const group=document.getElementById('bora-insert'); if(group) group.hidden=!(boraFront.model && BORA_MODELS[boraFront.model].ins);
  millingSync(); if(redraw) rebuildAll();
 }
 const solidDetails = document.createElement('details');
 solidDetails.className = 'acc';
-solidDetails.innerHTML = '<summary>Фасады из массива</summary><div class="acc-body"><h3>Порода дерева</h3><div id="solid-woods" class="mat-tabs three"></div><h3>3D-модель БОРА</h3><div id="bora-model" class="mat-tabs"><button type="button" class="mat-tab" data-bora-model="" onclick="boraSet(&quot;&quot;, boraFront.insert)">Без 3D-профиля</button><button type="button" class="mat-tab" data-bora-model="irida" onclick="boraSet(&quot;irida&quot;, boraFront.insert)">Ирида</button></div><div id="bora-insert"><h3>Вставка</h3><div class="mat-tabs"><button type="button" class="mat-tab" data-bora-insert="panel" onclick="boraSet(boraFront.model,&quot;panel&quot;)">Филёнка</button><button type="button" class="mat-tab" data-bora-insert="glass" onclick="boraSet(boraFront.model,&quot;glass&quot;)">Прозрачное стекло</button></div></div><h3>Фото каталога</h3><div id="solid-grid" class="mat-tabs"></div><p class="milling-note">Фото поставщика. S01–S16 — временные номера. Доступность модели в выбранной породе нужно подтвердить. Выбор сохраняется, но не меняет 3D или экспорт.</p></div>';
+solidDetails.innerHTML = '<summary>Фасады из массива</summary><div class="acc-body"><h3>Порода дерева</h3><div id="solid-woods" class="mat-tabs three"></div><h3>Форма фасада БОРА (3D)</h3><div id="bora-model" class="mat-tabs"><button type="button" class="mat-tab" data-bora-model="" onclick="boraSet(&quot;&quot;, boraFront.insert)">Без 3D-профиля</button><button type="button" class="mat-tab" data-bora-model="adel" onclick="boraSet(&quot;adel&quot;, boraFront.insert)">Адель</button><button type="button" class="mat-tab" data-bora-model="irida" onclick="boraSet(&quot;irida&quot;, boraFront.insert)">Ирида</button><button type="button" class="mat-tab" data-bora-model="annet" onclick="boraSet(&quot;annet&quot;, boraFront.insert)">Аннет</button><button type="button" class="mat-tab" data-bora-model="afrodita" onclick="boraSet(&quot;afrodita&quot;, boraFront.insert)">Афродита</button><button type="button" class="mat-tab" data-bora-model="gratsiya" onclick="boraSet(&quot;gratsiya&quot;, boraFront.insert)">Грация</button><button type="button" class="mat-tab" data-bora-model="arka" onclick="boraSet(&quot;arka&quot;, boraFront.insert)">Арка</button><button type="button" class="mat-tab" data-bora-model="ferrera" onclick="boraSet(&quot;ferrera&quot;, boraFront.insert)">Феррера</button><button type="button" class="mat-tab" data-bora-model="milano" onclick="boraSet(&quot;milano&quot;, boraFront.insert)">Милано</button><button type="button" class="mat-tab" data-bora-model="bergamo" onclick="boraSet(&quot;bergamo&quot;, boraFront.insert)">Бергамо</button><button type="button" class="mat-tab" data-bora-model="reechny" onclick="boraSet(&quot;reechny&quot;, boraFront.insert)">Реечный</button><button type="button" class="mat-tab" data-bora-model="ilvento" onclick="boraSet(&quot;ilvento&quot;, boraFront.insert)">Ильвенто</button><button type="button" class="mat-tab" data-bora-model="palermo" onclick="boraSet(&quot;palermo&quot;, boraFront.insert)">Палермо</button><button type="button" class="mat-tab" data-bora-model="parma" onclick="boraSet(&quot;parma&quot;, boraFront.insert)">Парма ДекШпон</button></div><div id="bora-insert"><h3>Вставка</h3><div class="mat-tabs"><button type="button" class="mat-tab" data-bora-insert="panel" onclick="boraSet(boraFront.model,&quot;panel&quot;)">Филёнка</button><button type="button" class="mat-tab" data-bora-insert="glass" onclick="boraSet(boraFront.model,&quot;glass&quot;)">Прозрачное стекло</button></div></div><h3>Фото каталога</h3><div id="solid-grid" class="mat-tabs"></div><p class="milling-note">Фото поставщика. S01–S16 — временные номера. Доступность модели в выбранной породе нужно подтвердить. Выбор сохраняется, но не меняет 3D или экспорт.</p></div>';
 document.getElementById('right-panel').append(solidDetails);
 for(const [id,label] of Object.entries(boraPatterns)){
  const b=document.createElement('button');b.type='button';b.className='mat-tab';b.dataset.boraInsert=id;b.textContent=label;
@@ -1355,6 +1355,104 @@ for (const [id,label,path] of MILLING) {
 }
 millingSet(millingId);
 
+
+const BORA_PRICES = {
+ adel:{'Бук':[11363,8005],'Ясень':[13678,10578],'Дуб':[13678,10578],'МДФ':[10227,6743]},
+ irida:null, annet:{'Бук':[11363,8005],'Ясень':[13678,10578],'Дуб':[13678,10578],'МДФ':[10227,6743]},
+ afrodita:{'Бук':[10995,7597],'Ясень':[13235,10086],'Дуб':[13235,10086],'МДФ':[9896,6375]},
+ gratsiya:{'Бук':[11363,8005],'Ясень':[13678,10578],'Дуб':[13678,10578],'МДФ':[10227,6743]},
+ arka:{'Бук':[10226,6742],'Ясень':[12308,9055],'Дуб':[12308,9055],'МДФ':[9203,5605]},
+ ferrera:{'Бук':[14179,11134],'Ясень':[16159,11652],'Дуб':[16159,11652]},
+ milano:{'Бук':[9060,5447],'Ясень':[10906,7498],'Дуб':[10906,7498]},
+ bergamo:{'Бук':[9060,5447],'Ясень':[10906,7498],'Дуб':[10906,8118]},
+ reechny:{'Бук':[20104,17718],'Ясень':[22337,20199],'Дуб':[22337,20199]},
+ ilvento:{'Бук':[18558,16000],'Ясень':[22337,20199],'Дуб':[22337,20199]},
+ palermo:{'Ясень':[11030,7635],'Дуб':[11030,7635]},
+ parma:{'Ясень':[12515,9286],'Дуб':[null,9286]}
+};
+BORA_PRICES.irida = null;
+const BORA_INS = [['panel','Филёнка'],['glass','Под стекло'],['diagonal','Решётка диагональная'],['grid','Решётка прямая'],['arch','Переплёт Арка'],['oval','Овал'],['wave1','Волна I'],['wave2','Волна II'],['gothic1','Готика I'],['gothic2','Готика II'],['cross1','Перекрестие I'],['cross2','Перекрестие II'],['classic2','Классика II'],['diamond','Ромб I'],['modern','Модерн']];
+const BORA_WOOD_HEX = {'Бук':'#d9b48a','Ясень':'#d9c79f','Дуб':'#c49a62','МДФ':'#e6dccb'};
+const BORA_STAINS = [['Натуральный','#d9b98a'],['Сандал','#c89a68'],['Фундук','#a67c52'],['Капучино','#a98c6c'],['Орех светлый','#a67b4f'],['Вишня','#8a3b22'],['Орех грецкий красный','#6b3a22'],['Орех грецкий зелёный','#6a5a34'],['Палисандр','#4a2a22'],['Венге','#2e211b'],['Беленая морилка','#e9dfcf']];
+const BORA_RAL = [['9001','Кремово-белый','#fdf4e3'],['9002','Серо-белый','#e7ebda'],['9003','Сигнальный белый','#f4f4f4'],['9010','Чисто-белый','#f1ede1'],['9016','Транспортный белый','#f6f6f6'],['1013','Жемчужно-белый','#eae6ca'],['1014','Слоновая кость','#dac9a5'],['1015','Светлая слоновая кость','#e6d690'],['1001','Бежевый','#d2b773'],['1019','Серо-бежевый','#a48f7a'],['7032','Галечный серый','#b5b0a1'],['7035','Светло-серый','#cbd0cc'],['7038','Агатовый серый','#b4b8b0'],['7044','Шёлково-серый','#cac4b0'],['7047','Телегрей 4','#d0d0d0'],['7040','Серое окно','#9da3a6'],['7036','Платиново-серый','#7f7679'],['7037','Пыльно-серый','#7d7f7d'],['7030','Каменно-серый','#939388'],['7039','Кварцево-серый','#6c6960'],['7016','Антрацитово-серый','#293133'],['7021','Чёрно-серый','#23282b'],['9004','Сигнальный чёрный','#282828'],['9005','Янтарно-чёрный','#0e0e10'],['9006','Бело-алюминиевый','#a5a5a5'],['9007','Серо-алюминиевый','#8f8f8f'],['8001','Охра','#9d622b'],['8003','Глиняный','#7e4b26'],['8011','Орехово-коричневый','#5a3826'],['8014','Сепия','#4a3526'],['8017','Шоколадный','#45322e'],['8019','Серо-коричневый','#3f3a3a'],['6005','Зелёный мох','#2f4538'],['6011','Резедово-зелёный','#587246'],['6019','Бело-зелёный','#bdecb6'],['6021','Бледно-зелёный','#89ac76'],['6028','Сосново-зелёный','#2c5545'],['5002','Ультрамарин','#20214f'],['5014','Голубино-синий','#637d96'],['5024','Пастельно-синий','#5d9b9b'],['5008','Серо-синий','#26252d'],['3000','Огненно-красный','#ab2524'],['3005','Винно-красный','#5e2129'],['3011','Коричнево-красный','#781f19'],['4005','Сине-сиреневый','#6c4675'],['1021','Рапсово-жёлтый','#eec900'],['2004','Чисто-оранжевый','#e75b12']];
+const BORA_PATINA = ['Без патины','Коричневая','Чёрная','Золотая','Серебряная','Шампань','Фисташка','Белая','Сусальное золото','Голубая','Серая'];
+const BORA_LACQ = [['Матовый',.78],['Стандартный',.45],['Антивандальный матовый',.65]];
+const boraSpec = { model:'irida', insert:'panel', mat:'Дуб', paint:'none', ral:'9003', hex:'#f4f4f4', stain:'Натуральный', patina:'Без патины', lacq:'Матовый' };
+function boraIcon(id) {
+ const m = BORA_MODELS[id], W = 60, H = 84, r = m.r ? Math.min(18, Math.max(4, m.r / 5)) : 0;
+ let s = '<rect x="3" y="3" width="54" height="78" rx="2"/>';
+ if (m.slab) s += id === 'palermo' ? '<rect x="12" y="12" width="36" height="60" rx="1"/>' : '<path d="M14 6V78M24 6V78M34 6V78M44 6V78"/>';
+ else if (m.slats) { for (let x = 13; x < 50; x += 6) s += `<path d="M${x} 11V73"/>`; }
+ else if (m.louver) { for (let y = 14; y < 72; y += 6) s += `<path d="M13 ${y}H47"/>`; }
+ else if (m.sag) s += `<path d="M${3 + r} ${81 - r}V30Q30 12 ${57 - r} 30V${81 - r}Z"/>`;
+ else s += `<rect x="${3 + r}" y="${3 + r}" width="${54 - 2 * r}" height="${78 - 2 * r}"/>`;
+ return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${s}</svg>`;
+}
+function boraPrice() {
+ const p = BORA_PRICES[boraSpec.model], v = p && p[boraSpec.mat];
+ if (!v) return null; return boraSpec.paint === 'none' ? v[1] : v[0];
+}
+function boraColorHex() {
+ if (boraSpec.paint === 'enamel') return boraSpec.hex;
+ if (boraSpec.paint === 'stain') return (BORA_STAINS.find(x => x[0] === boraSpec.stain) || BORA_STAINS[0])[1];
+ return BORA_WOOD_HEX[boraSpec.mat];
+}
+const boraModal = document.createElement('div');
+boraModal.id = 'bora-modal'; boraModal.hidden = true; boraModal.setAttribute('role', 'dialog'); boraModal.setAttribute('aria-modal', 'true'); boraModal.setAttribute('aria-label', 'Подбор фасада из массива');
+boraModal.innerHTML = '<div class="bm-box"><header><h2>Фасад из массива БОРА</h2><button type="button" class="btn-small bm-x" aria-label="Закрыть">✕</button></header><div class="bm-body"><main id="bm-main"></main><aside id="bm-side"></aside></div></div>';
+document.body.appendChild(boraModal);
+function bmChip(label, on, fn, extra) { const b = document.createElement('button'); b.type = 'button'; b.className = 'mat-tab bm-chip' + (on ? ' active' : ''); b.setAttribute('aria-pressed', String(on)); b.innerHTML = extra || ''; b.append(label); b.onclick = fn; return b; }
+function bmSection(n, title, hint) { const s = document.createElement('section'); s.innerHTML = `<h3><span>${n}</span>${title}</h3>${hint ? `<p class="milling-note">${hint}</p>` : ''}<div class="bm-grid"></div>`; return [s, s.querySelector('.bm-grid')]; }
+function boraRender() {
+ const main = document.getElementById('bm-main'); main.innerHTML = '';
+ const prices = BORA_PRICES[boraSpec.model], mats = prices ? Object.keys(prices) : ['Бук', 'Ясень', 'Дуб', 'МДФ'];
+ if (!mats.includes(boraSpec.mat)) boraSpec.mat = mats[0];
+ const m = BORA_MODELS[boraSpec.model];
+ let [s, g] = bmSection(1, 'Модель');
+ g.classList.add('bm-models');
+ Object.keys(BORA_MODELS).forEach(id => g.append(bmChip(BORA_MODELS[id].n, id === boraSpec.model, () => { boraSpec.model = id; if (!BORA_MODELS[id].ins) boraSpec.insert = 'panel'; boraRender(); }, boraIcon(id))));
+ main.append(s);
+ if (m.ins) { [s, g] = bmSection(2, 'Филёнка и переплёт'); BORA_INS.forEach(([id, n]) => g.append(bmChip(n, boraSpec.insert === id, () => { boraSpec.insert = id; boraRender(); }))); main.append(s); }
+ [s, g] = bmSection(m.ins ? 3 : 2, 'Материал', 'Цена за м² зависит от материала и от того, будет ли покраска.');
+ mats.forEach(n => { const v = prices && prices[n], p = v && v[boraSpec.paint === 'none' ? 1 : 0]; g.append(bmChip(n + (p ? ' · ' + p.toLocaleString('ru-RU') + ' ₽/м²' : (prices ? ' · нет цены' : ' · цена не внесена')), boraSpec.mat === n, () => { boraSpec.mat = n; boraRender(); })); });
+ main.append(s);
+ [s, g] = bmSection(m.ins ? 4 : 3, 'Покраска');
+ [['none', 'Без покраски'], ['stain', 'Морилка'], ['enamel', 'Эмаль по RAL']].forEach(([id, n]) => g.append(bmChip(n, boraSpec.paint === id, () => { boraSpec.paint = id; boraRender(); })));
+ main.append(s);
+ if (boraSpec.paint === 'stain') { [s, g] = bmSection(m.ins ? 5 : 4, 'Цвет морилки'); BORA_STAINS.forEach(([n, hx]) => g.append(bmChip(n, boraSpec.stain === n, () => { boraSpec.stain = n; boraRender(); }, `<i style="background:${hx}"></i>`))); main.append(s); }
+ if (boraSpec.paint === 'enamel') {
+  [s, g] = bmSection(m.ins ? 5 : 4, 'Цвет эмали по RAL', 'Оттенки на экране приблизительные — сверяйте по веерам RAL.');
+  const inp = document.createElement('input'); inp.type = 'search'; inp.placeholder = 'Поиск: 9016, антрацит…'; inp.className = 'bm-search'; inp.setAttribute('aria-label', 'Поиск цвета RAL');
+  const box = document.createElement('div'); box.className = 'bm-grid bm-ral';
+  const draw = q => { box.innerHTML = ''; BORA_RAL.filter(c => (c[0] + ' ' + c[1]).toLowerCase().includes(q.toLowerCase())).forEach(c => box.append(bmChip(`RAL ${c[0]} ${c[1]}`, boraSpec.ral === c[0], () => { boraSpec.ral = c[0]; boraSpec.hex = c[2]; boraRender(); }, `<i style="background:${c[2]}"></i>`))); };
+  inp.oninput = () => draw(inp.value); draw('');
+  const cust = document.createElement('label'); cust.className = 'bm-custom'; cust.innerHTML = 'Свой оттенок <input type="color" value="' + boraSpec.hex + '">'; cust.querySelector('input').oninput = e => { boraSpec.ral = 'custom'; boraSpec.hex = e.target.value; boraSide(); };
+  s.insertBefore(inp, g); g.replaceWith(box); s.append(cust); main.append(s);
+ }
+ [s, g] = bmSection(m.ins ? 6 : 5, 'Патина'); BORA_PATINA.forEach(n => g.append(bmChip(n, boraSpec.patina === n, () => { boraSpec.patina = n; boraSide(); bmMark(); }))); main.append(s);
+ [s, g] = bmSection(m.ins ? 7 : 6, 'Лак'); BORA_LACQ.forEach(([n]) => g.append(bmChip(n, boraSpec.lacq === n, () => { boraSpec.lacq = n; bmMark(); boraSide(); }))); main.append(s);
+ boraSide();
+}
+function bmMark() { document.querySelectorAll('#bm-main .bm-chip').forEach(b => { const t = b.textContent; if (BORA_PATINA.includes(t) || BORA_LACQ.some(x => x[0] === t)) { const on = t === boraSpec.patina || t === boraSpec.lacq; b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(on)); } }); }
+function boraSide() {
+ const side = document.getElementById('bm-side'), p = boraPrice(), m = BORA_MODELS[boraSpec.model];
+ const insName = (BORA_INS.find(x => x[0] === boraSpec.insert) || [])[1], color = boraSpec.paint === 'enamel' ? (boraSpec.ral === 'custom' ? 'свой оттенок' : 'RAL ' + boraSpec.ral) : boraSpec.paint === 'stain' ? boraSpec.stain : 'без покраски';
+ side.innerHTML = `<div class="bm-swatch" style="background:${boraColorHex()}">${boraIcon(boraSpec.model)}</div><h3>${m.n}</h3><dl><dt>Исполнение</dt><dd>${m.ins ? insName : 'по модели'}</dd><dt>Материал</dt><dd>${boraSpec.mat}</dd><dt>Цвет</dt><dd>${color}</dd><dt>Патина</dt><dd>${boraSpec.patina}</dd><dt>Лак</dt><dd>${boraSpec.lacq}</dd><dt>Цена</dt><dd>${p ? p.toLocaleString('ru-RU') + ' ₽/м²' : 'не внесена в таблицу'}</dd></dl><button type="button" class="btn-glass on" id="bm-apply">Применить к кухне</button>`;
+ side.querySelector('#bm-apply').onclick = boraApply;
+}
+function boraApply() {
+ boraSet(boraSpec.model, BORA_MODELS[boraSpec.model].ins ? boraSpec.insert : 'panel', false);
+ solidRestore({ wood: ['Бук', 'Ясень', 'Дуб'].includes(boraSpec.mat) ? boraSpec.mat : '', solidModel: '' });
+ setSurface(doorMat, boraColorHex()); doorMat.roughness = (BORA_LACQ.find(x => x[0] === boraSpec.lacq) || BORA_LACQ[0])[1];
+ const fn = document.getElementById('front-name'); if (fn) fn.textContent = 'Массив БОРА · ' + BORA_MODELS[boraSpec.model].n;
+ projFrontType = 'Дерево'; rebuildAll(); boraClose();
+}
+function boraOpen() { boraRender(); boraModal.hidden = false; document.body.style.overflow = 'hidden'; boraModal.querySelector('.bm-x').focus(); }
+function boraClose() { boraModal.hidden = true; document.body.style.overflow = ''; finMark(); }
+boraModal.querySelector('.bm-x').onclick = boraClose;
+boraModal.addEventListener('click', e => { if (e.target === boraModal) boraClose(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !boraModal.hidden) boraClose(); });
+
 // ---- кнопки отделки вместо одного меню ----
 const FIN_SECS = {
   facade: ['Фасад', ['Материал и цвет фасадов']],
@@ -1378,6 +1476,7 @@ Object.keys(FIN_SECS).forEach(k => {
 document.body.appendChild(finBar);
 function finMark() { const open = document.getElementById('right-panel').style.display !== 'none'; finBar.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.classList.toggle('on', open && b.dataset.k === finKey))); }
 function finShow(key) {
+  if (key === 'solid') { finKey = key; toggleRight(false); boraOpen(); return; }
   finKey = key;
   const panel = document.getElementById('right-panel'), cfg = FIN_SECS[key];
   panel.querySelectorAll(':scope > details.acc').forEach(d => {
