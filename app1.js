@@ -352,6 +352,49 @@ function clampSides() {
 }
 
 // ---- примитивы ----
+
+const boraFront = { model: '', insert: 'panel' };
+const boraGlass = new THREE.MeshStandardMaterial({color:0xe9f7f8, roughness:.13, transparent:true, opacity:.28, depthWrite:false});
+
+const boraPatterns = {
+ grid:'Решётка прямая', diagonal:'Решётка диагональная', arch:'Арка', oval:'Овал', wave1:'Волна I', wave2:'Волна II', gothic1:'Готика I', gothic2:'Готика II', cross1:'Перекрестие I', cross2:'Перекрестие II', classic2:'Классика II', diamond:'Ромб I', modern:'Модерн'
+};
+function boraBars(root,w,h,z) {
+ const id=boraFront.insert, P=(x,y)=>new THREE.Vector3((x-.5)*w,(y-.5)*h,z);
+ const radius=id==='grid'||id==='diagonal'?3:2;
+ const geom=new THREE.CylinderGeometry(radius,radius,1,6);
+ const up=new THREE.Vector3(0,1,0);
+ const paths=[];
+ const line=(...p)=>paths.push(p);
+ const curve=(a,b,c)=>paths.push(Array.from({length:13},(_,i)=>{const t=i/12,s=1-t;return a.map((v,j)=>s*s*v+2*s*t*b[j]+t*t*c[j]);}));
+ const cross=(a,b)=>{line([0,a],[1,b]);line([1,a],[0,b]);};
+ if(id==='grid'){for(let i=1;i<8;i++){line([i/8,0],[i/8,1]);line([0,i/8],[1,i/8]);}}
+ if(id==='diagonal'){for(let i=-6;i<=6;i++){const k=i/7, x=Math.max(0,-k), y=Math.max(0,k), a=Math.min(1,1-k), b=Math.min(1,1+k);line([x,y],[a,b]);line([1-x,y],[1-a,b]);}}
+ if(id==='cross1')cross(0,1);
+ if(id==='cross2'){cross(0,.5);cross(.5,1);line([0,.5],[1,.5]);}
+ if(id==='classic2'){line([.5,0],[.5,1]);for(const y of [1/3,2/3])line([0,y],[1,y]);}
+ if(id==='diamond')line([.5,0],[1,.5],[.5,1],[0,.5],[.5,0]);
+ if(id==='oval'){paths.push(Array.from({length:49},(_,i)=>{const a=i*Math.PI/24;return [.5+.48*Math.cos(a),.5+.49*Math.sin(a)];}));for(const x of [0,1])curve([x,0],[1-x,.5],[x,1]);}
+ if(id==='wave1'||id==='wave2'){const n=id==='wave1'?1:2;for(let i=0;i<n;i++){const a=i/n,b=(i+1)/n;curve([a,0],[b,.5],[a,1]);curve([b,0],[a,.5],[b,1]);}}
+ if(id==='gothic1'||id==='gothic2'){const n=id==='gothic1'?2:3;for(let i=0;i<n;i++){const a=i/n,b=(i+1)/n,m=(a+b)/2;line([m,0],[m,.79]);curve([m,.79],[m,.91],[a,1]);curve([m,.79],[m,.91],[b,1]);}}
+ if(id==='arch'){line([.2,.24],[.2,.76]);line([.8,.24],[.8,.76]);curve([.2,.24],[.5,-.05],[.8,.24]);curve([.2,.76],[.5,1.05],[.8,.76]);line([.5,0],[.5,.095]);line([.5,.905],[.5,1]);for(const y of [.27,.5,.73]){line([0,y],[.2,y]);line([.8,y],[1,y]);}}
+ if(id==='modern'){line([.32,0],[.32,.14],[.68,.37],[.68,.63],[.32,.86],[.32,1]);line([.68,0],[.68,.14],[.32,.37],[.32,.63],[.68,.86],[.68,1]);for(const y of [.14,.37,.63,.86]){line([0,y],[.32,y]);line([.68,y],[1,y]);}}
+ if(!paths.length){geom.dispose();return;}
+ const group=new THREE.InstancedMesh(geom,doorMat,paths.reduce((n,p)=>n+p.length-1,0)), o=new THREE.Object3D();
+ let i=0; for(const path of paths)for(let k=1;k<path.length;k++){const a=P(...path[k-1]),b=P(...path[k]),v=b.clone().sub(a);o.position.copy(a).lerp(b,.5);o.quaternion.setFromUnitVectors(up,v.clone().normalize());o.scale.set(1,v.length()+.4,1);o.updateMatrix();group.setMatrixAt(i++,o.matrix);}
+ group.raycast=()=>{};root.add(group);
+}
+
+function boraIridaGeometry(w,h,d) {
+ const r=70, bevel=4, iw=w-2*r, ih=h-2*r;
+ const positions=[], uvs=[];
+ const rect=(x,y,z)=>[[-x,-y,z],[x,-y,z],[x,y,z],[-x,y,z]];
+ const outer=rect(w/2,h/2,d/2), back=rect(w/2,h/2,-d/2), lip=rect(iw/2+bevel,ih/2+bevel,d/2), recess=rect(iw/2,ih/2,d/2-5), hole=rect(iw/2,ih/2,-d/2);
+ const quad=(a,b,c,e)=>{for(const p of [a,b,c,a,c,e]){positions.push(...p);uvs.push((p[0]+w/2)/1000,(p[1]+h/2)/1000);}};
+ for(let i=0;i<4;i++){const j=(i+1)%4;quad(outer[i],outer[j],lip[j],lip[i]);quad(lip[i],lip[j],recess[j],recess[i]);quad(recess[i],recess[j],hole[j],hole[i]);quad(back[j],back[i],hole[i],hole[j]);quad(back[i],back[j],outer[j],outer[i]);}
+ if(boraFront.insert === 'panel'){quad(...recess);quad(hole[3],hole[2],hole[1],hole[0]);}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.computeVertexNormals();return g;
+}
 function makeBox(w, h, d, mat, x, y, z, parent, relief = false) {
   const geo = new THREE.BoxGeometry(w, h, d);
   const uv = geo.attributes.uv;
@@ -365,10 +408,19 @@ function makeBox(w, h, d, mat, x, y, z, parent, relief = false) {
     const i = f * 4 + v;
     uv.setXY(i, uv.getX(i) * dims[f][0] / 1000, uv.getY(i) * dims[f][1] / 1000);
   }
-  const mesh = new THREE.Mesh(geo, mat);
+  const irida = relief && boraFront.model === 'irida' && w > 150 && h > 150 && d > 6;
+  const mesh = new THREE.Mesh(irida ? boraIridaGeometry(w,h,d) : geo, mat);
+  if(irida){
+    geo.dispose();
+    if(boraFront.insert !== 'panel'){
+      const pane=new THREE.Mesh(new THREE.BoxGeometry(w-140,h-140,4),boraGlass);
+      mesh.add(pane);
+      boraBars(mesh,w-140,h-140,d/2-5);
+    }
+  }
   mesh.castShadow = true; mesh.receiveShadow = true;
   mesh.position.set(x + w / 2, y + h / 2, z + d / 2);
-  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), edgeMat);
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry), edgeMat);
   edges.raycast = () => {};
   mesh.add(edges);
   parent.add(mesh);

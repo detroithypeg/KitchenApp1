@@ -10,7 +10,7 @@ function solidRestore(front) {
 let millingId = 'plain';
 function millingSync() {
  const mdf = /^МДФ (Пленка|Плёнка|Эмаль)$/.test(projFrontType);
- mdfRelief.value = mdf ? Math.max(0, MILLING.findIndex(m => m[0] === millingId)) : 0;
+ mdfRelief.value = mdf && !boraFront.model ? Math.max(0, MILLING.findIndex(m => m[0] === millingId)) : 0;
  const note = document.getElementById('mdf-milling-note');
  if (note) note.textContent = mdf ? 'Рельеф для 3D-просмотра; не меняет смету или экспорт в Базис.' : 'Для показа рельефа выбери МДФ плёнку или эмаль в меню «Фасад».';
 }
@@ -519,7 +519,7 @@ function projGather(name) {
     windows: (typeof WINDOWS !== 'undefined') ? WINDOWS.map(w => Object.assign({}, w)) : [],
     room: { w: wallLength, d: roomDepth, h: roomHeight },
     hardware: { hinge: currentHinge, drawer: currentDrawer, handle: currentHandle },
-    front: { wood: solidWood, solidModel, milling: millingId, type: projFrontType, brand: mdfBrand, rough: doorMat.roughness },
+    front: { wood: solidWood, solidModel, boraModel: boraFront.model, boraInsert: boraFront.insert, milling: millingId, type: projFrontType, brand: mdfBrand, rough: doorMat.roughness },
     surf: JSON.parse(JSON.stringify(projSurf)),
     handleMat: { color: handleMat.color.getHex(), roughness: handleMat.roughness, metalness: handleMat.metalness },
     ct: { on: CT.on, type: CT.type, thick: CT.thick, decor: CT.decor, overhang: CT.overhang, splash: CT.splash, texScale: CT.texScale },
@@ -541,6 +541,7 @@ function projApply(p) {
   projClear();
   millingSet(p.front && p.front.milling);
   solidRestore(p.front);
+  boraSet(p.front && p.front.boraModel, p.front && p.front.boraInsert, false);
   if (typeof winApply === 'function') winApply(p.windows || []);
   if (p.room) {
     document.getElementById('room-w').value = p.room.w;
@@ -1311,10 +1312,25 @@ document.getElementById('win-add').onclick = () => {
 winUiRender();
 
 
+function boraSet(model, insert, redraw = true) {
+ boraFront.model = model === 'irida' ? 'irida' : '';
+ boraFront.insert = insert === 'glass' || Object.prototype.hasOwnProperty.call(boraPatterns,insert) ? insert : 'panel';
+ document.querySelectorAll('#bora-model button,#bora-insert button').forEach(b=>{
+  const active = b.dataset.boraModel === boraFront.model || b.dataset.boraInsert === boraFront.insert;
+  b.classList.toggle('active',active); b.setAttribute('aria-pressed',String(active));
+ });
+ const group=document.getElementById('bora-insert'); if(group) group.hidden=!boraFront.model;
+ millingSync(); if(redraw) rebuildAll();
+}
 const solidDetails = document.createElement('details');
 solidDetails.className = 'acc';
-solidDetails.innerHTML = '<summary>Фасады из массива</summary><div class="acc-body"><h3>Порода дерева</h3><div id="solid-woods" class="mat-tabs three"></div><h3>Модель фасада</h3><div id="solid-grid" class="mat-tabs"></div><p class="milling-note">Фото поставщика. S01–S16 — временные номера. Доступность модели в выбранной породе нужно подтвердить. Выбор сохраняется, но не меняет 3D или экспорт.</p></div>';
+solidDetails.innerHTML = '<summary>Фасады из массива</summary><div class="acc-body"><h3>Порода дерева</h3><div id="solid-woods" class="mat-tabs three"></div><h3>3D-модель БОРА</h3><div id="bora-model" class="mat-tabs"><button type="button" class="mat-tab" data-bora-model="" onclick="boraSet(&quot;&quot;, boraFront.insert)">Без 3D-профиля</button><button type="button" class="mat-tab" data-bora-model="irida" onclick="boraSet(&quot;irida&quot;, boraFront.insert)">Ирида</button></div><div id="bora-insert"><h3>Вставка</h3><div class="mat-tabs"><button type="button" class="mat-tab" data-bora-insert="panel" onclick="boraSet(boraFront.model,&quot;panel&quot;)">Филёнка</button><button type="button" class="mat-tab" data-bora-insert="glass" onclick="boraSet(boraFront.model,&quot;glass&quot;)">Прозрачное стекло</button></div></div><h3>Фото каталога</h3><div id="solid-grid" class="mat-tabs"></div><p class="milling-note">Фото поставщика. S01–S16 — временные номера. Доступность модели в выбранной породе нужно подтвердить. Выбор сохраняется, но не меняет 3D или экспорт.</p></div>';
 document.getElementById('right-panel').append(solidDetails);
+for(const [id,label] of Object.entries(boraPatterns)){
+ const b=document.createElement('button');b.type='button';b.className='mat-tab';b.dataset.boraInsert=id;b.textContent=label;
+ b.onclick=()=>boraSet(boraFront.model,id);solidDetails.querySelector('#bora-insert .mat-tabs').append(b);
+}
+
 for (const wood of WOODS) {
  const b = document.createElement('button'); b.type = 'button'; b.className = 'mat-tab'; b.dataset.wood = wood; b.textContent = wood;
  b.onclick = () => solidRestore({wood, solidModel}); solidDetails.querySelector('#solid-woods').append(b);
@@ -1326,6 +1342,7 @@ for (let i=1;i<=16;i++) {
  b.append(img,id); b.onclick = () => solidRestore({wood:solidWood, solidModel:id}); solidDetails.querySelector('#solid-grid').append(b);
 }
 solidRestore(null);
+boraSet('', 'panel', false);
 
 const mdfDetails = document.createElement('details');
 mdfDetails.className = 'acc';
