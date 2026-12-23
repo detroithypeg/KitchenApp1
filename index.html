@@ -104,12 +104,30 @@ body.cat-open #module-panel{left:376px}
 #fab-group #del-fab{background:linear-gradient(180deg,rgba(255,92,80,.95),rgba(220,50,40,.95));color:#fff;border:1px solid rgba(255,255,255,.5);display:none}
 #present-btn{display:flex}
 .modal-table{border-collapse:collapse;width:100%;font-size:12px}.modal-table th,.modal-table td{border-bottom:1px solid rgba(255,255,255,.6);padding:4px 6px;text-align:left}
+
+/* Верхняя панель и оформление элементов управления */
+:root{color-scheme:dark;--ink:#f7f9ff;--ink2:#d5dfed;--accent:#4b98ff;--accent2:#80b8ff;--glass:linear-gradient(145deg,rgba(49,62,82,.89),rgba(22,31,49,.86));--glass-border:1px solid rgba(255,255,255,.21);--glass-shadow:0 12px 36px #07101f50,inset 0 1px 0 #ffffff20}
+#fin-bar{position:absolute;z-index:15;top:max(8px,env(safe-area-inset-top));left:8px;right:8px;display:flex;flex-flow:row nowrap;justify-content:safe center;gap:4px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 4px;box-sizing:border-box}
+#fin-bar::-webkit-scrollbar{display:none}
+#fin-bar>.btn-small{flex:0 0 auto;min-height:44px;padding:0 clamp(5px,1.7vw,18px);font-size:clamp(11px,3vw,14px);white-space:nowrap}
+body .sidebar-left,body .sidebar-right,body #module-panel,body #lift-card,body .hint-bar,body #load-badge{background:var(--glass);border:var(--glass-border);box-shadow:var(--glass-shadow);-webkit-backdrop-filter:blur(var(--blur)) saturate(155%);backdrop-filter:blur(var(--blur)) saturate(155%)}
+body .sidebar-left,body #module-panel,body #right-panel{top:calc(max(8px,env(safe-area-inset-top)) + 54px);max-height:calc(100dvh - max(8px,env(safe-area-inset-top)) - 130px)}
+#show-right{display:none!important}
+body button,body .btn-small,body .btn-glass,body .mat-tab,body .catalog-btn,body #present-btn,body #show-left,body #exit-present{background:linear-gradient(145deg,#42526ed9,#253145cc);color:var(--ink);border:var(--glass-border);border-radius:18px;box-shadow:inset 0 1px 0 #ffffff20,0 3px 10px #0e162230}
+body #fab-group .fab-btn,body #show-left,body #exit-present{border-radius:999px}
+body .mat-tab.active,body .btn-glass.on,body button.on,body #fin-bar .on{background:#f3f6fd;color:#004eaa;border-color:#fff;box-shadow:0 3px 10px #0e162240}
+body .btn-delete,body #fab-group #del-fab{background:#512d41;color:#ffdce3;border-color:#ffb1bf55}
+body details:is(.acc,.sub),body .selected-box{background:#ffffff0b;border:var(--glass-border);box-shadow:none;border-radius:16px}
+body details.acc>summary{padding-inline:10px}
+body input:is([type=text],[type=number],[type=search]),body select{background:#253145!important;color:var(--ink);border:var(--glass-border)}
+body .btn-sub,body .hint-bar{color:var(--ink2)}
+body button:focus-visible,body summary:focus-visible{outline:2px solid #82bfff;outline-offset:2px}
+@media(max-width:600px){body #fab-group{right:8px;bottom:8px;gap:4px}body #fab-group .fab-btn{width:37px;height:37px;min-height:37px;font-size:17px}}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/RGBELoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
 <script src="textures/decors.js"></script>
 <script src="textures/mdf_decors.js"></script>
 <script src="textures/mdf_agt.js"></script>
@@ -468,7 +486,7 @@ window.addEventListener('error', function (e) {
 <script src="app1.js?v=8.23"></script>
 <script src="app2.js?v=8.23"></script>
 <script src="app3.js?v=8.23"></script>
-<script src="app4.js?v=8.23"></script>
+<script src="app4.js?v=8.23-ui1"></script>
 <script>
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>

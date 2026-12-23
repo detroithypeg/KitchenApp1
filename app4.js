@@ -1292,18 +1292,15 @@ const FIN_SECS = {
 let finKey = 'facade';
 const finBar = document.createElement('div');
 finBar.id = 'fin-bar';
-finBar.style.cssText = 'position:absolute;top:16px;right:16px;z-index:12;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;max-width:min(420px,60vw);';
+finBar.setAttribute('role', 'group');
+finBar.setAttribute('aria-label', 'Материалы и отделка');
 Object.keys(FIN_SECS).forEach(k => {
   const b = document.createElement('button'); b.className = 'btn-small'; b.dataset.k = k; b.textContent = FIN_SECS[k][0];
-  b.style.cssText = 'min-height:44px;padding:0 14px;font-weight:700;border-radius:999px;';
   b.onclick = () => { if (finKey === k && document.getElementById('right-panel').style.display !== 'none') { toggleRight(false); finMark(); } else finShow(k); };
   finBar.appendChild(b);
 });
 document.body.appendChild(finBar);
-const finStyle = document.createElement('style');
-finStyle.textContent = '#show-right{display:none!important}#fin-bar .btn-small.on{background:linear-gradient(180deg,#ffb27a,#e8610a);color:#fff}#right-panel{top:72px!important;max-height:calc(100dvh - 160px)!important}';
-(document.head || document.body).appendChild(finStyle);
-function finMark() { const open = document.getElementById('right-panel').style.display !== 'none'; finBar.querySelectorAll('button').forEach(b => b.classList.toggle('on', open && b.dataset.k === finKey)); }
+function finMark() { const open = document.getElementById('right-panel').style.display !== 'none'; finBar.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.classList.toggle('on', open && b.dataset.k === finKey))); }
 function finShow(key) {
   finKey = key;
   const panel = document.getElementById('right-panel'), cfg = FIN_SECS[key];
@@ -1325,52 +1322,3 @@ toggleRight = function (show) {
 })();
 if (window.innerWidth >= 1200) finShow('facade'); else toggleRight(false);
 
-// ================= v8.21: фото-рендер (трассировка лучей в render.html) =================
-function renderIdbPut(val) {
-  return new Promise((res, rej) => {
-    const rq = indexedDB.open('kitchenRender', 1);
-    rq.onupgradeneeded = () => rq.result.createObjectStore('scene');
-    rq.onsuccess = () => { const tx = rq.result.transaction('scene', 'readwrite'); tx.objectStore('scene').put(val, 'last'); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); };
-    rq.onerror = () => rej(rq.error);
-  });
-}
-function renderBakeUV(mesh) {
-  const single = !Array.isArray(mesh.material), mats = single ? [mesh.material] : mesh.material;
-  const m0 = mats.find(m => m && m.map && (m.map.repeat.x !== 1 || m.map.repeat.y !== 1));
-  if (!m0 || !mesh.geometry.attributes.uv) return;
-  const rx = m0.map.repeat.x, ry = m0.map.repeat.y, g = mesh.geometry.clone(), uv = g.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * rx, uv.getY(i) * ry);
-  uv.needsUpdate = true; mesh.geometry = g;
-  const nm = mats.map(m => { if (!m || !m.map) return m; const c = m.clone(); c.map = m.map.clone(); c.map.repeat.set(1, 1); c.map.needsUpdate = true; return c; });
-  mesh.material = single ? nm[0] : nm;
-}
-function renderPhoto() {
-  if (!modules.length) { alert('Сначала добавьте модули.'); return; }
-  if (typeof THREE.GLTFExporter === 'undefined') { alert('Экспортёр сцены не загрузился. Нужен интернет, обновите страницу.'); return; }
-  const t = Date.now();
-  const w = window.open('render.html?auto=1&t=' + t, '_blank');
-  if (!w) { alert('Браузер заблокировал новую вкладку. Разрешите всплывающие окна для этого сайта и нажмите кнопку ещё раз.'); return; }
-  // userData объектов содержит ссылки друг на друга (петли, подъёмники), из-за чего клонирование и экспорт уходят в бесконечную рекурсию: на время экспорта очищаем
-  const saved = [];
-  const clearUD = (o) => { saved.push([o, o.userData]); o.userData = {}; if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m && !saved.some(x => x[0] === m)) { saved.push([m, m.userData]); m.userData = {}; } }); };
-  const restore = () => { saved.forEach(([o, u]) => { o.userData = u; }); saved.length = 0; };
-  try {
-    scene.traverse(clearUD);
-    const root = scene.clone(true), rm = [];
-    root.traverse(o => { if (o.isSprite || o.isLine || o.isLineSegments || o.isPoints || o.isLight) rm.push(o); else if (o.isMesh) { try { renderBakeUV(o); } catch (e) {} } });
-    rm.forEach(o => { if (o.parent) o.parent.remove(o); });
-    const meta = {
-      cam: { pos: camera.position.toArray(), target: controls.target.toArray(), fov: camera.fov, aspect: window.innerWidth / window.innerHeight },
-      room: { w: wallLength, d: roomDepth, h: roomHeight },
-      windows: (typeof WINDOWS !== 'undefined') ? WINDOWS.map(x => ({ wall: x.wall, s: x.s, W: x.W, H: x.H, sillH: x.sillH, sillD: x.sillD, frame: x.frame })) : []
-    };
-    root.userData = { kitchen: meta };
-    new THREE.GLTFExporter().parse(root, buf => {
-      renderIdbPut({ glb: buf, meta, t }).catch(e => alert('Не удалось передать сцену: ' + e.message));
-    }, { binary: true, onlyVisible: true, maxTextureSize: 2048, truncateDrawRange: true });
-    restore();
-  } catch (e) { restore(); alert('Ошибка экспорта сцены: ' + e.message); }
-}
-(function () {
-  const b = document.createElement('button'); b.className = 'btn-small fab-btn'; b.textContent = '🎞'; b.title = 'Фото-рендер (трассировка лучей)'; b.onclick = renderPhoto; fabGroup.appendChild(b);
-})();
