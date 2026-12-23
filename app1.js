@@ -437,6 +437,61 @@ function boraFrontData(id,w,h,d,insert) {
  }
  return {geo:B.geometry(),hole:insert==='panel'||m.slats||m.louver?null:{pts:op,z:-1}};
 }
+
+const mdfState = { id: 'plain', active: false };
+const MDF_MILLS = {
+ narrow:{n:'Узкая рамка 20 мм',r:20,pr:[[0,0],[19,0],[20.5,-3],[21,-4]],fd:-4,film:1},
+ shaker:{n:'Шейкер 70 мм',r:70,pr:[[0,0],[68.5,0],[69.5,-1.5],[70,-4]],fd:-4,film:1},
+ classic:{n:'Классика 70 мм',r:70,pr:[[0,0],[50,0],[54,-1.5],[58,-1.5],[62,-3],[66,-3.5],[70,-5]],fd:-5,film:1},
+ double:{n:'Двойная рамка',r:70,pr:[[0,0],[28,0],[29.5,-2],[33,-2],[34.5,0],[48,0],[49.5,-2.5],[53,-2.5],[55,-4],[70,-4]],fd:-4,film:1},
+ arch:{n:'Арочная рамка',r:70,sag:38,pr:[[0,0],[66,0],[69,-1.5],[70,-4]],fd:-4,film:1},
+ framedflutes:{n:'Рамка и рифление',r:60,pr:[[0,0],[58.5,0],[60,-3]],fd:-3,flute:{p:16,g:7,dp:3},film:0},
+ flutes:{n:'Рифление вертикальное',r:0,flute:{p:22,g:9,dp:3.5},film:0},
+ wave:{n:'Волна',r:0,wave:{p:36,amp:3},film:0},
+ hlines:{n:'Горизонтальные канавки',r:0,hlines:{p:48,g:7,dp:3},film:1}
+};
+function mdfLine(span,m) {
+ const pts=[], half=span/2;
+ if (m.wave) { const n=Math.max(2,Math.round(span/3)); for(let i=0;i<=n;i++){const u=-half+span*i/n; pts.push([u,-m.wave.amp*(0.5+0.5*Math.cos(2*Math.PI*u/m.wave.p))]);} return pts; }
+ const q=m.flute||m.hlines, k=Math.max(1,Math.floor(span/q.p)); const start=-(k-1)*q.p/2;
+ pts.push([-half,0]);
+ for(let i=0;i<k;i++){const c=start+i*q.p,g=q.g/2; if(c-g<=-half+1||c+g>=half-1) continue; pts.push([c-g,0],[c-g+1.5,-q.dp],[c+g-1.5,-q.dp],[c+g,0]);}
+ pts.push([half,0]); return pts;
+}
+function mdfFrontData(id,w,h,d) {
+ const m=MDF_MILLS[id]; if(!m||d<10) return null;
+ const B=boraBuilder(), hz=d/2, scale=Math.min(1,(d-7)/8);
+ const lineStrips=(axis,u0,u1,v0,v1,pts,zBase,zFloor) => {
+  const P=(u,v,z)=>axis==='x'?[u,v,z]:[v,u,z], Q=axis==='x'?(a,b,c,e)=>B.quad(a,b,c,e):(a,b,c,e)=>B.quad(a,e,c,b);
+  for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],za=hz+zBase+a[1]*scale,zb=hz+zBase+b[1]*scale;
+   Q(P(a[0],v0,za),P(b[0],v0,zb),P(b[0],v1,zb),P(a[0],v1,za));
+   if(zFloor!==undefined){ // торцевые стенки рельефа
+    const T=axis==='x'?(x,y)=>B.tri(x,y[0],y[1]):0;
+    [[v0,-1],[v1,1]].forEach(([v,s])=>{const A=P(a[0],v,za),Bp=P(b[0],v,zb),Ga=P(a[0],v,hz+zFloor),Gb=P(b[0],v,hz+zFloor);
+     const flip=(axis==='x')===(s<0); if(flip){B.tri(A,Ga,Gb);B.tri(A,Gb,Bp);} else {B.tri(A,Gb,Ga);B.tri(A,Bp,Gb);} });
+   }}
+ };
+ if(!m.r){
+  const dp=(m.flute||m.hlines||m.wave).dp||(m.wave&&m.wave.amp)||3, floor=-dp*scale-0.5;
+  B.box(-w/2,w/2,-h/2,h/2,-hz,hz+floor);
+  if(m.hlines) lineStrips('y',-h/2,h/2,-w/2,w/2,mdfLine(h,m),0,floor);
+  else lineStrips('x',-w/2,w/2,-h/2,h/2,mdfLine(w,m),0,floor);
+  B.box(-w/2,-w/2+0.5,-h/2,h/2,hz+floor,hz); B.box(w/2-0.5,w/2,-h/2,h/2,hz+floor,hz);
+  return {geo:B.geometry()};
+ }
+ const r=m.r; if(w<2*r+50||h<2*r+50) return null;
+ const rings=m.pr.map(p=>({i:p[0],z:hz+p[1]*scale,pts:boraRing(w,h,p[0],m.sag||0,r)})),N=rings[0].pts.length;
+ const pt=(k,j)=>[rings[k].pts[j][0],rings[k].pts[j][1],rings[k].z],back=j=>[rings[0].pts[j][0],rings[0].pts[j][1],-hz];
+ for(let k=0;k<rings.length-1;k++)for(let j=0;j<N;j++){const n=(j+1)%N;B.tri(pt(k,j),pt(k,n),pt(k+1,n));B.tri(pt(k,j),pt(k+1,n),pt(k+1,j));}
+ for(let j=0;j<N;j++){const n=(j+1)%N;B.tri(pt(0,j),back(j),back(n));B.tri(pt(0,j),back(n),pt(0,n));}
+ const last=rings.length-1,fz=hz+m.fd*scale,lowZ=fz-(m.flute?m.flute.dp*scale:0)-0.2;
+ for(let j=0;j<N;j++){const n=(j+1)%N,Fj=pt(last,j),Fn=pt(last,n);B.tri(Fj,[Fn[0],Fn[1],lowZ],[Fj[0],Fj[1],lowZ]);B.tri(Fj,Fn,[Fn[0],Fn[1],lowZ]);}
+ const a=w/2-r,b=h/2-r;
+ if(m.flute){lineStrips('x',-a,a,-b,b,mdfLine(2*a,m),m.fd*scale/scale);}
+ else{const op=boraRing(w,h,r,m.sag||0,r),c=[0,op.reduce((s,p)=>s+p[1],0)/N,fz];for(let j=0;j<N;j++){const n=(j+1)%N;B.tri(c,[op[j][0],op[j][1],fz],[op[n][0],op[n][1],fz]);}}
+ return {geo:B.geometry()};
+}
+
 function makeBox(w, h, d, mat, x, y, z, parent, relief = false) {
   const geo = new THREE.BoxGeometry(w, h, d);
   const uv = geo.attributes.uv;
@@ -451,7 +506,9 @@ function makeBox(w, h, d, mat, x, y, z, parent, relief = false) {
     uv.setXY(i, uv.getX(i) * dims[f][0] / 1000, uv.getY(i) * dims[f][1] / 1000);
   }
   const bm = relief && boraFront.model && BORA_MODELS[boraFront.model] && d > 6 ? boraFrontData(boraFront.model, w, h, d, BORA_MODELS[boraFront.model].ins ? boraFront.insert : 'panel') : null;
-  const mesh = new THREE.Mesh(bm ? bm.geo : geo, mat);
+  const mm = (!bm && relief && mdfState.active && mdfState.id !== 'plain' && mdfState.id in MDF_MILLS && d > 10) ? mdfFrontData(mdfState.id, w, h, d) : null;
+  const mesh = new THREE.Mesh(bm ? bm.geo : (mm ? mm.geo : geo), mat);
+  if (mm) geo.dispose();
   if (bm) {
     geo.dispose();
     if (bm.hole) {
@@ -464,7 +521,7 @@ function makeBox(w, h, d, mat, x, y, z, parent, relief = false) {
   mesh.fsize = { w, h, d };
   mesh.castShadow = true; mesh.receiveShadow = true;
   mesh.position.set(x + w / 2, y + h / 2, z + d / 2);
-  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, bm ? 38 : 1), edgeMat);
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, (bm || mm) ? 38 : 1), edgeMat);
   edges.raycast = () => {};
   mesh.add(edges);
   parent.add(mesh);

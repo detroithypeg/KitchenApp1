@@ -1,5 +1,5 @@
 
-const MILLING = [["plain", "Гладкий", ""], ["shaker", "Шейкер", "M14 13H46V67H14Z"], ["classic", "Классическая филёнка", "M13 11H47V69H13Z M16 15H44V65H16Z"], ["double", "Двойная рамка", "M12 11H48V69H12Z M18 17H42V63H18Z"], ["arch", "Арочная рамка", "M14 66V21Q30 9 46 21V66Z"], ["vertical", "Вертикальные канавки", "M10 8V72 M15 8V72 M20 8V72 M25 8V72 M30 8V72 M35 8V72 M40 8V72 M45 8V72 M50 8V72"], ["wave", "Волна", "M10 8V72 M17 8V72 M24 8V72 M31 8V72 M38 8V72 M45 8V72"], ["framed", "Рамка с рифлением", "M14 13H46V67H14Z M18 16V64 M22 16V64 M26 16V64 M30 16V64 M34 16V64 M38 16V64 M42 16V64"]];
+const MILLING = [["plain", "Гладкий", "", 1], ["narrow", "Узкая рамка 20 мм", "M9 9H51V71H9Z M13 13H47V67H13Z", 1], ["shaker", "Шейкер 70 мм", "M8 8H52V72H8Z M20 20H40V60H20Z", 1], ["classic", "Классика 70 мм", "M8 8H52V72H8Z M15 15H45V65H15Z M21 21H39V59H21Z", 1], ["double", "Двойная рамка", "M8 8H52V72H8Z M14 14H46V66H14Z M21 21H39V59H21Z", 1], ["arch", "Арочная рамка", "M8 72V8H52V72Z M18 66V32Q30 12 42 32V66Z", 1], ["framedflutes", "Рамка и рифление", "M8 8H52V72H8Z M16 16H44V64H16Z M20 18V62 M24 18V62 M28 18V62 M32 18V62 M36 18V62 M40 18V62", 0], ["flutes", "Рифление вертикальное", "M10 8V72 M15 8V72 M20 8V72 M25 8V72 M30 8V72 M35 8V72 M40 8V72 M45 8V72 M50 8V72", 0], ["wave", "Волна", "M12 8q6 8 0 16t0 16t0 16t0 16 M24 8q6 8 0 16t0 16t0 16t0 16 M36 8q6 8 0 16t0 16t0 16t0 16 M48 8q6 8 0 16t0 16t0 16t0 16", 0], ["hlines", "Горизонтальные канавки", "M8 14H52 M8 23H52 M8 32H52 M8 41H52 M8 50H52 M8 59H52 M8 68H52", 1]];
 const WOODS = ['Бук', 'Ясень', 'Дуб'];
 let solidWood = '', solidModel = '';
 function solidRestore(front) {
@@ -9,18 +9,25 @@ function solidRestore(front) {
 }
 let millingId = 'plain';
 function millingSync() {
- const mdf = /^МДФ (Пленка|Плёнка|Эмаль)$/.test(projFrontType);
- mdfRelief.value = mdf && !boraFront.model ? Math.max(0, MILLING.findIndex(m => m[0] === millingId)) : 0;
+ const mdf = /^МДФ (Пленка|Плёнка|Эмаль)$/.test(projFrontType), film = /Пленка|Плёнка/.test(projFrontType);
+ mdfRelief.value = 0;
+ mdfState.id = millingId; mdfState.active = mdf && !boraFront.model;
  const note = document.getElementById('mdf-milling-note');
- if (note) note.textContent = mdf ? 'Рельеф для 3D-просмотра; не меняет смету или экспорт в Базис.' : 'Для показа рельефа выбери МДФ плёнку или эмаль в меню «Фасад».';
+ if (note) note.textContent = mdf ? (film ? 'Плёнка не ложится в глубокие и узкие канавки: рифление и волна доступны только для эмали. Рельеф только для 3D; смета и Базис не меняются.' : 'Эмаль: доступны все фрезеровки. Рельеф только для 3D; смета и Базис не меняются.') : 'Для показа рельефа выбери МДФ плёнку или эмаль в меню «Фасад».';
+ document.querySelectorAll('#milling-grid button').forEach(b => { const bad = film && b.dataset.film === '0'; b.disabled = bad; b.title = bad ? 'Только для эмали' : ''; });
 }
-function millingSet(id) {
+function millingSet(id, user) {
  millingId = MILLING.some(m => m[0] === id) ? id : 'plain';
+ if (user && millingId !== 'plain') {
+  if (boraFront.model) boraSet('', boraFront.insert, false);
+  if (!/^МДФ /.test(projFrontType)) { const tab = [...document.querySelectorAll('.mat-tab')].find(t => (t.getAttribute('onclick') || '').indexOf("'МДФ Эмаль'") >= 0); if (tab && window.setMaterialType) window.setMaterialType(tab, 'МДФ Эмаль'); }
+ }
  millingSync();
  document.querySelectorAll('#milling-grid button').forEach(b => {
   const active = b.dataset.milling === millingId;
   b.classList.toggle('active', active); b.setAttribute('aria-pressed', String(active));
  });
+ if (user) rebuildAll();
 }
 // ===== app4.js: смета (расчёт себестоимости) =====
 // ВАЖНО: цены по умолчанию условные. Замените их своими на вкладке «Цены».
@@ -744,6 +751,7 @@ document.getElementById('proj-close').onclick = projClose;
     window.setMaterialType = function (tab, type) {
       projFrontType = type;
       millingSync();
+      try { rebuildAll(); } catch (e) {}
       costFrontType = (type === 'МДФ Панели') ? 'front_panel_' + mdfBrand : (MAP[type] || 'front_film');
       const r = origMat(tab, type);
       if (type === 'МДФ Панели') mdfBuild();
@@ -1353,10 +1361,10 @@ const mdfDetails = document.createElement('details');
 mdfDetails.className = 'acc';
 mdfDetails.innerHTML = '<summary>Фрезеровки МДФ</summary><div class="acc-body"><div id="milling-grid" class="mat-tabs"></div><p id="mdf-milling-note" class="milling-note"></p></div>';
 document.getElementById('right-panel').append(mdfDetails);
-for (const [id,label,path] of MILLING) {
- const b = document.createElement('button'); b.type='button'; b.className='mat-tab milling-card'; b.dataset.milling=id;
+for (const [id,label,path,film] of MILLING) {
+ const b = document.createElement('button'); b.type='button'; b.className='mat-tab milling-card'; b.dataset.milling=id; b.dataset.film=film;
  b.innerHTML=`<svg viewBox="0 0 60 80" aria-hidden="true"><rect x="5" y="4" width="50" height="72" rx="4"/><path d="${path}"/></svg>`;
- b.append(label); b.onclick=()=>millingSet(id); mdfDetails.querySelector('#milling-grid').append(b);
+ b.append(label); b.onclick=()=>millingSet(id, true); mdfDetails.querySelector('#milling-grid').append(b);
 }
 millingSet(millingId);
 
@@ -1450,7 +1458,7 @@ function boraApply() {
  solidRestore({ wood: ['Бук', 'Ясень', 'Дуб'].includes(boraSpec.mat) ? boraSpec.mat : '', solidModel: '' });
  setSurface(doorMat, boraColorHex()); doorMat.roughness = (BORA_LACQ.find(x => x[0] === boraSpec.lacq) || BORA_LACQ[0])[1];
  const fn = document.getElementById('front-name'); if (fn) fn.textContent = 'Массив БОРА · ' + BORA_MODELS[boraSpec.model].n;
- projFrontType = 'Дерево'; rebuildAll(); boraClose();
+ projFrontType = 'Дерево'; millingSync(); rebuildAll(); boraClose();
 }
 function boraOpen() { boraRender(); boraModal.hidden = false; document.body.style.overflow = 'hidden'; boraModal.querySelector('.bm-x').focus(); }
 function boraClose() { boraModal.hidden = true; document.body.style.overflow = ''; finMark(); }
