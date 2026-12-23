@@ -461,6 +461,7 @@ function makeBox(w, h, d, mat, x, y, z, parent, relief = false) {
       if (boraFront.insert !== 'glass') boraBars(mesh, w - 2 * BORA_MODELS[boraFront.model].r, h - 2 * BORA_MODELS[boraFront.model].r, bm.hole.z + 2);
     }
   }
+  mesh.fsize = { w, h, d };
   mesh.castShadow = true; mesh.receiveShadow = true;
   mesh.position.set(x + w / 2, y + h / 2, z + d / 2);
   const edges = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, bm ? 38 : 1), edgeMat);
@@ -499,17 +500,21 @@ function cloneGLB(url, targetLen, mat) {
 // ---- ручки ----
 const HANDLE_TYPES = [
   { id: 'bar', name: 'Скоба-рейлинг' }, { id: 'knob', name: 'Кнопка' },
-  { id: 'edge', name: 'Профиль-планка' }, { id: 'wide', name: 'Скоба широкая' }, { id: 'none', name: 'Без ручки' }
+  { id: 'edge', name: 'Профиль-планка' }, { id: 'wide', name: 'Скоба широкая' }, { id: 'none', name: 'Без ручки' },
+  { id: 'gola', name: 'Гола: автоподбор по модулю' }, { id: 'gola-l', name: 'Гола L: горизонтальная сверху' }, { id: 'gola-c', name: 'Гола C: между фасадами' },
+  { id: 'gola-v', name: 'Гола вертикальная боковая' }, { id: 'gola-w', name: 'Гола для навесных: снизу' }
 ];
 if (typeof HANDLE_GLBS !== 'undefined') HANDLE_GLBS.forEach((h, i) => HANDLE_TYPES.push({ id: 'glb:' + i, name: h.name, glb: h }));
 let currentHandle = 'bar';
 
-let buildHandleId = null;
+let buildHandleId = null, buildCtx = null;
+const golaDark = new THREE.MeshStandardMaterial({ color: 0x0e0f11, roughness: 0.85 });
 function makeHandle(parent, orient, cx, cy, len) {
   const g = new THREE.Group();
   g.position.set(cx, cy, 16);
   const hid = buildHandleId || currentHandle;
   if (hid === 'none') return;
+  if (/^gola/.test(hid)) { if (buildCtx) buildCtx.pending.push({ parent, orient, cx, cy, hid }); return; }
   const type = HANDLE_TYPES.find(t => t.id === hid) || HANDLE_TYPES[0];
   let id = type.id;
   if (type.glb) {
@@ -537,6 +542,36 @@ function makeHandle(parent, orient, cx, cy, len) {
   }
   if (orient === 'h') g.rotation.z = Math.PI / 2;
   parent.add(g);
+}
+
+
+function golaStrip(parent, mesh, kind, cx) {
+  const f = mesh.fsize, mx = mesh.position.x, my = mesh.position.y, zf = mesh.position.z + f.d / 2;
+  const add = (w, h, d, x, y, z, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; m.raycast = () => {}; m.userData.gola = true; parent.add(m); };
+  const top = my + f.h / 2, bot = my - f.h / 2;
+  if (kind === 'L') { add(f.w, 18, 4, mx, top + 3, zf, handleMat); add(f.w, 8, 1, mx, top - 10, zf + 0.5, golaDark); return f.w; }
+  if (kind === 'C') { add(f.w, 16, 3, mx, top - 8, zf + 0.5, handleMat); add(f.w, 8, 1, mx, top - 8, zf + 1.5, golaDark); return f.w; }
+  if (kind === 'W') { add(f.w, 18, 4, mx, bot + 5, zf, handleMat); add(f.w, 8, 1, mx, bot + 18, zf + 0.5, golaDark); return f.w; }
+  const right = cx > mx, ex = mx + (right ? 1 : -1) * (f.w / 2 - 9), sx = mx + (right ? 1 : -1) * (f.w / 2 - 22);
+  add(18, f.h, 4, ex, my, zf, handleMat); add(8, f.h, 1, sx, my, zf + 0.5, golaDark); return f.h;
+}
+function golaFinish(group) {
+  const c = buildCtx, ud = group && group.userData;
+  if (!ud) return;
+  if (!c || !c.pending.length) { ud.golaM = 0; return; }
+  const items = c.pending.map(p => { const mesh = p.parent.children.find(o => o.isMesh && o.fsize && o.material === doorMat); return mesh ? { p, mesh, f: mesh.fsize, x: p.parent.position.x + mesh.position.x, y: p.parent.position.y + mesh.position.y } : null; }).filter(Boolean);
+  let total = 0;
+  items.forEach(it => {
+    let kind = { 'gola-l': 'L', 'gola-c': 'C', 'gola-v': 'V', 'gola-w': 'W' }[it.p.hid];
+    if (!kind) {
+      if (c.isUp) kind = 'W';
+      else if (c.tall && it.p.orient === 'v') kind = 'V';
+      else if (it.p.orient === 'v') kind = 'L';
+      else { const top = it.y + it.f.h / 2; kind = items.some(o => o !== it && Math.abs((o.y - o.f.h / 2) - top) < 70 && Math.abs(o.x - it.x) < (o.f.w + it.f.w) / 2) ? 'C' : 'L'; }
+    }
+    total += golaStrip(it.p.parent, it.mesh, kind, it.p.cx);
+  });
+  ud.golaM = total / 1000;
 }
 
 // ---- фурнитура ----
@@ -1096,6 +1131,7 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
   const shelfGap = old.shelfGap || 340, shelfStep = old.shelfStep || 10;
   group.userData = { type, W, H, D, T, Legs_H, side, wall, s, fp, upper, upperHandle, lift, liftH, liftMech, liftOpen, shelves, shelfGap, shelfStep, mountY, glass, frame, apron, handle, fpW, inner, ds: ds0, nl, dh, dhk, bt, satDepth, facades, grille, grilleOn, hood, hoodCost, dwHandle, interactiveObjects: [] };
   buildHandleId = handle;
+  buildCtx = { type, H, Legs_H, isUp, tall: isTall(type), pending: [] };
   const gt = geoType(type, W), Df = D + FACADE_GAP;
 
   if (!isUp) {

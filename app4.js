@@ -44,6 +44,7 @@ const PRICE_DEFS = [
     ['hinge_hettich', 'Петля Hettich', 'шт.', 350],
     ['hinge_hafele', 'Петля Häfele (цена не задана)', 'шт.', 150],
     ['handle', 'Ручка', 'шт.', 350],
+    ['gola_m', 'Профиль Гола (условная цена)', 'м.п.', 600],
     ['leg', 'Ножка цоколя', 'шт.', 40],
     ['confirm', 'Евровинт (конфирмат 7х50)', 'шт.', 2.7],
     ['drawer_antaro', 'Ящик: Blum TANDEMBOX antaro (комплект)', 'шт.', 4500],
@@ -98,7 +99,7 @@ function costHingeCount(h) { const H = Math.round(h) + 4; return H < 1000 ? 2 : 
 
 function costModule(u, P, rec) {
   const W = u.W, H = u.H, D = u.D, T = u.T, L = u.Legs_H;
-  const r = { body: 0, front: 0, hdf: 0, edgeF: 0, edgeB: 0, hinges: 0, handles: 0, drawers: 0, legs: 0, lift: 0, liftN: 0, confirm: 0, glass: 0, prof: 0, grilles: 0, apron: 0, cuts: 0, hoodT: 0, hoodF: 0, drawerKey: DRAWER_PRICE[drawerSysId(u)] || 'drawer_boyard' };
+  const r = { body: 0, front: 0, hdf: 0, edgeF: 0, edgeB: 0, hinges: 0, handles: 0, gola: 0, drawers: 0, legs: 0, lift: 0, liftN: 0, confirm: 0, glass: 0, prof: 0, grilles: 0, apron: 0, cuts: 0, hoodT: 0, hoodF: 0, drawerKey: DRAWER_PRICE[drawerSysId(u)] || 'drawer_boyard' };
   const a = (w, h) => w * h / 1e6, mm = v => v / 1000;
   const up = (layerOf(u) === 'up');
   const body = (w, h, q) => { r.body += a(w, h); if (rec) rec.push({ k: 'b', w: w, h: h / (q || 1), q: q || 1 }); };
@@ -212,6 +213,7 @@ function costModule(u, P, rec) {
   if (topOf(u) !== 'none') r.cuts = 1;
   if (typeof u.handleCount === 'number') r.handles = (u.handle === 'none' || (!u.handle && currentHandle === 'none')) ? 0 : u.handleCount;
   if (typeof u.hingeCount === 'number') r.hinges = u.hingeCount;
+  if (/^gola/.test(u.handle || currentHandle)) { r.handles = 0; r.gola = u.golaM || 0; }
   return r;
 }
 
@@ -221,7 +223,7 @@ function costCalc(P, frontKey, mods, ctInfo, hingeKey, drawerKey, drawerName, hi
   const cutF = (frontKey.indexOf('front_panel') === 0);
   const ctOn = !!(ctInfo && ctInfo.area > 0);
   const w = 1 + P.waste / 100;
-  const tot = { body: 0, front: 0, hdf: 0, edgeF: 0, edgeB: 0, hinges: 0, handles: 0, drawers: 0, legs: 0, lift: 0, liftN: 0, confirm: 0, glass: 0, prof: 0, grilles: 0, apron: 0, cuts: 0, hoodT: 0, hoodF: 0 };
+  const tot = { body: 0, front: 0, hdf: 0, edgeF: 0, edgeB: 0, hinges: 0, handles: 0, gola: 0, drawers: 0, legs: 0, lift: 0, liftN: 0, confirm: 0, glass: 0, prof: 0, grilles: 0, apron: 0, cuts: 0, hoodT: 0, hoodF: 0 };
   const byKey = {};
   const perModule = [];
   mods.forEach(u => {
@@ -229,7 +231,7 @@ function costCalc(P, frontKey, mods, ctInfo, hingeKey, drawerKey, drawerName, hi
     Object.keys(tot).forEach(k => { tot[k] += r[k]; });
     if (r.drawers) byKey[r.drawerKey] = (byKey[r.drawerKey] || 0) + r.drawers;
     const sum = r.body * w * P.ldsp_body + r.front * w * P[frontKey] + r.hdf * w * P.hdf +
-      r.body * P.cut_body + (cutF ? r.front * P.cut_front : 0) + r.hinges * P[hingeKey] + r.handles * P.handle +
+      r.body * P.cut_body + (cutF ? r.front * P.cut_front : 0) + r.hinges * P[hingeKey] + r.handles * P.handle + r.gola * (P.gola_m != null ? P.gola_m : 600) +
       r.drawers * (P[r.drawerKey] || P[drawerKey]) + r.grilles * P.grille + r.hoodT * P.hood_tel + r.hoodF * P.hood_flush + r.apron * P.apron_m2 + (ctOn ? r.cuts * P.ct_cut : 0) + r.legs * P.leg + r.confirm * P.confirm + r.lift + r.glass * P.glass_m2 + r.prof * P.alu_frame_m;
     perModule.push({ u, sum });
   });
@@ -242,6 +244,7 @@ function costCalc(P, frontKey, mods, ctInfo, hingeKey, drawerKey, drawerName, hi
     ['Фурнитура', 'Петли' + (hingeName ? ': ' + hingeName : ''), tot.hinges, 'шт.', P[hingeKey]],
     ['Фурнитура', 'Евровинты', tot.confirm, 'шт.', P.confirm],
     ['Фурнитура', 'Ручки', tot.handles, 'шт.', P.handle],
+    ['Фурнитура', 'Профиль Гола', tot.gola, 'м.п.', P.gola_m != null ? P.gola_m : 600],
     ['Фурнитура', 'Ножки', tot.legs, 'шт.', P.leg],
     ['Фурнитура', 'Подъёмные механизмы', tot.liftN, 'шт.', tot.liftN ? tot.lift / tot.liftN : 0],
     ['Материалы', 'Стекло и зеркало витрин', tot.glass, 'м²', P.glass_m2],
@@ -475,6 +478,7 @@ function mdfBuild() {
   window.buildModuleGeometry = function (group) {
     n = 0; nh = 0;
     const r = origBuild.apply(this, arguments);
+    try { golaFinish(group); } catch (e) { if (group && group.userData) group.userData.golaM = 0; }
     if (group && group.userData) { group.userData.handleCount = n; group.userData.hingeCount = nh; }
     return r;
   };
@@ -936,7 +940,8 @@ function reportHardware() {
     const u = m.userData, r = costModule(u, costPrices);
     if (hs) add('Петли ' + hs.brand + ' ' + hs.name, r.hinges); else add('Петли', r.hinges);
     const hId = u.handle || currentHandle, ht = HANDLE_TYPES.find(x => x.id === hId);
-    if (r.handles > 0 && hId !== 'none') add('Ручки: ' + (ht ? ht.name : hId), r.handles);
+    if (/^gola/.test(hId)) add('Профиль Гола: ' + (ht ? ht.name : hId), r.gola, 'м.п.');
+    else if (r.handles > 0 && hId !== 'none') add('Ручки: ' + (ht ? ht.name : hId), r.handles);
     if (r.drawers > 0 && (u.type !== 'wallPull')) { const ds = HARDWARE.drawer.find(x => x.id === drawerSysId(u)); add('Ящики ' + (ds ? ds.brand + ' ' + ds.name : ''), r.drawers); }
     if (r.liftN > 0) { const o = LIFT_OPTIONS.find(x => x.id === u.liftMech); add('Подъёмный механизм' + (o && o.id !== 'none' ? ' ' + o.brand + ' ' + o.name : ''), r.liftN); }
     add('Ножки регулируемые', r.legs);
