@@ -1,5 +1,5 @@
 // ===== app3.js: столешницы с текстурами =====
-const CT_BASE = ['door1', 'door2', 'drawers2', 'drawers3', 'corner', 'bottle', 'sink', 'sink1', 'drawerDoor1', 'drawerDoor2', 'oven', 'open', 'dishwasher', 'hob2', 'hob3', 'hobDoor'];
+const CT_BASE = ['door1', 'door2', 'drawers2', 'drawers3', 'drawers3s', 'corner', 'bottle', 'sink', 'sink1', 'drawerDoor1', 'drawerDoor2', 'oven', 'open', 'dishwasher', 'hob2', 'hob3', 'hobDoor'];
 const SINK = { w: 450, d: 450, cutPad: 40, front: 90 };
 const HOB = { w: 590, d: 520, cutW: 560, cutD: 490, front: 50 };
 
@@ -55,7 +55,7 @@ scene.add(ctGroup);
 function ctDecorList() {
   const T = CT_TYPES[CT.type];
   const files = (typeof CT_DECORS !== 'undefined') ? CT_DECORS.filter(d => d.type === CT.type) : [];
-  const list = T.decors.concat(files.map(d => ({ n: d.name || String(d.file).split('/').pop().replace(/\.[^.]+$/, '').replace(/_/g, ' '), base: d.color || '#cccccc', pat: 'file', file: d.file, thumb: d.thumb || ('_thumbs/' + String(d.file).replace(/\.[^./\\]+$/, '') + '.jpg'), scaleMm: d.scaleMm })));
+  const list = T.decors.concat(files.map(d => ({ n: d.name, base: d.color || '#cccccc', pat: 'file', file: d.file, thumb: d.thumb || ('_thumbs/' + String(d.file).replace(/\.[^./\\]+$/, '') + '.jpg'), scaleMm: d.scaleMm })));
   if (CT.custom) list.push(CT.custom);
   return list;
 }
@@ -110,7 +110,6 @@ function ctMakeTexture(d) {
 
 // ---- применение внешнего вида ----
 let ctApplyId = 0;
-function ctAssetUrl(path) { return 'textures/countertops/' + String(path).split('/').map(encodeURIComponent).join('/'); }
 function ctThumbKey(d) { return 'ctThumb:' + d.file; }
 function ctSaveThumb(d, tex) {
   try {
@@ -133,7 +132,7 @@ function ctApplyLook() {
     setSurface(ctMat, d.base);
   } else if (d.pat === 'file' || d.pat === 'custom') {
     setSurface(ctMat, d.base);
-    const url = (d.pat === 'custom') ? d.url : ctAssetUrl(d.file);
+    const url = (d.pat === 'custom') ? d.url : 'textures/countertops/' + encodeURI(d.file);
     const useTex = (tex) => {
       ctSaveThumb(d, tex);
       if (id !== ctApplyId) return;
@@ -453,30 +452,11 @@ function ctRenderUI() {
   const list = ctDecorList();
   const grid = document.getElementById('ct-decors');
   grid.innerHTML = '';
-  grid.classList.toggle('ct-quartz-grid', CT.type === 'quartz');
   list.forEach((d, i) => {
-    const quartz = CT.type === 'quartz';
-    const s = document.createElement(quartz ? 'button' : 'div');
-    s.className = (quartz ? 'ct-decor-card mat-tab' : 'color-circle') + (i === Math.min(CT.decor, list.length - 1) ? ' active' : '');
+    const s = document.createElement('div');
+    s.className = 'color-circle' + (i === Math.min(CT.decor, list.length - 1) ? ' active' : '');
     s.title = d.n;
-    if (quartz) {
-      s.type = 'button';
-      s.setAttribute('aria-pressed', String(s.classList.contains('active')));
-      const swatch = document.createElement('span');
-      swatch.className = 'ct-decor-swatch';
-      swatch.style.backgroundColor = d.base || '#ccc';
-      let cached = '';
-      if (d.pat === 'file') try { cached = localStorage.getItem(ctThumbKey(d)) || ''; } catch (e) {}
-      const urls = d.pat === 'file' ? [ctAssetUrl(d.thumb), cached, ctAssetUrl(d.file)].filter(Boolean) : d.pat === 'custom' ? [d.url] : [];
-      if (urls.length) {
-        const img = document.createElement('img');
-        img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
-        img.addEventListener('error', () => { if (urls.length) img.src = urls.shift(); else img.remove(); });
-        img.src = urls.shift(); swatch.appendChild(img);
-      }
-      const label = document.createElement('span'); label.textContent = d.n;
-      s.append(swatch, label);
-    } else if (d.pat === 'file') {
+    if (d.pat === 'file') {
       let ls = ''; try { ls = localStorage.getItem(ctThumbKey(d)) || ''; } catch (e) {}
       const layers = ['url("textures/countertops/' + encodeURI(d.thumb).replace(/#/g, '%23') + '") center/cover'];
       if (ls) layers.push('url("' + ls + '") center/cover');

@@ -648,7 +648,7 @@ function golaExtrude(pts, x0, x1, mat) {
 function golaFinish(group) {
   const c = buildCtx, ud = group && group.userData;
   if (!ud) return;
-  ud.golaL = 0; ud.golaC = 0; ud.golaOther = 0; ud.golaM = 0;
+  ud.golaL = 0; ud.golaC = 0; ud.golaOther = 0; ud.golaM = 0; ud.golaP = [];
   if (!c || !c.pending.length) return;
   const items = c.pending.map(p => { const mesh = p.parent.children.find(o => o.isMesh && o.fsize && o.material === doorMat); return mesh ? { p, mesh, f: mesh.fsize, x: p.parent.position.x + mesh.position.x, y: p.parent.position.y + mesh.position.y } : null; }).filter(Boolean);
   const horizontal = [], strips = [];
@@ -660,6 +660,7 @@ function golaFinish(group) {
     (kind === 'H' ? horizontal : strips).push(Object.assign(it, { kind }));
   });
   strips.forEach(it => { const len = golaStrip(it.p.parent, it.mesh, it.kind, it.p.cx); ud.golaOther += len / 1000; });
+  const explicit = !!ud.golaExplicit;
   if (horizontal.length && group.userData.W) {
     const W = ud.W, T = ud.T, D = ud.D, y0 = ud.Legs_H + T, y1 = ud.Legs_H + ud.H;
     const rows = [];
@@ -673,14 +674,21 @@ function golaFinish(group) {
     const profiles = [], dropL = GOLA.drop;
     rows.forEach((r, i) => {
       const above = rows[i - 1], g = above ? above.bot - r.top : 99;
+      if (explicit) {
+        r.nt = r.top;
+        if (above) { if (g >= 10 && g <= 45) { const ya = r.top - GOLA.C.overlap; profiles.push({ kind: 'C', ya, yb: ya + GOLA.C.h }); } }
+        else profiles.push({ kind: 'L', ya: y1 - GOLA.L.h, yb: y1 });
+        return;
+      }
       r.nt = r.top - dropL;
       if (above && g < 15) { const ya = r.nt - GOLA.C.overlap; profiles.push({ kind: 'C', ya, yb: ya + GOLA.C.h }); }
       else { const lim = r.top + 2; profiles.push({ kind: 'L', ya: lim - GOLA.L.h, yb: lim }); }
     });
-    rows.forEach(r => r.items.forEach(it => { const nt = r.nt, nb = r.nb, parentY = it.p.parent.position.y; it.mesh.scale.y = (nt - nb) / it.f.h; it.mesh.position.y = (nt + nb) / 2 - parentY; }));
+    if (!explicit) rows.forEach(r => r.items.forEach(it => { const nt = r.nt, nb = r.nb, parentY = it.p.parent.position.y; it.mesh.scale.y = (nt - nb) / it.f.h; it.mesh.position.y = (nt + nb) / 2 - parentY; }));
+    ud.golaP = profiles.map(p => ({ kind: p.kind, ya: p.ya, yb: p.yb }));
     const topLimit = y1;
     group.traverse(o => {
-      if (o.isMesh && o.fsize && o.material === doorMat && o.fsize.d >= 12 && !horizontal.some(it => it.mesh === o)) {
+      if (!explicit && o.isMesh && o.fsize && o.material === doorMat && o.fsize.d >= 12 && !horizontal.some(it => it.mesh === o)) {
         const ay = (o.parent ? o.parent.position.y : 0) + o.position.y + o.fsize.h / 2;
         if (ay >= topLimit - 6 && profiles.some(p => p.kind === 'L' && p.yb >= topLimit - 6)) { const dd = dropL; o.scale.y = (o.fsize.h - dd) / o.fsize.h; o.position.y -= dd / 2; }
       }
@@ -701,8 +709,8 @@ function golaFinish(group) {
     });
     profiles.forEach(p => {
       const pts = golaProfileShape(p.kind).map(q => [D - q[0], p.ya + q[1] + (p.kind === 'L' ? 0 : 0)]);
-      const m = golaExtrude(pts, T, W - T, handleMat); m.raycast = () => {}; m.userData.gola = true; group.add(m);
-      if (p.kind === 'L') ud.golaL += (W - 2 * T) / 1000; else ud.golaC += (W - 2 * T) / 1000;
+      const m = golaExtrude(pts, 0, W, handleMat); m.raycast = () => {}; m.userData.gola = true; group.add(m);
+      if (p.kind === 'L') ud.golaL += W / 1000; else ud.golaC += W / 1000;
     });
   }
   ud.golaM = ud.golaL + ud.golaC + ud.golaOther;
@@ -777,9 +785,23 @@ function drawerCalc(sysId, LW, D, o) {
   }
   return { nl, h, parts, warn };
 }
+function golaOnFor(u) { return /^gola(-l|-c)?$/.test((u && u.handle) || currentHandle || ''); }
+function drawerLayout(u) {
+  const gt = geoType(u.type, u.W), H = u.H, gola = golaOnFor(u), out = [];
+  if (gola) {
+    if (gt === 'drawers2') { const h = (H - 60) / 2; out.push({ y: 0, h }, { y: h + 30, h }); }
+    else { const hb = (H - 60) / 2, hs = hb / 2 - 2; out.push({ y: 0, h: hb }, { y: hb + 30, h: hs }, { y: hb + 30 + hs + 4, h: hs }); }
+    return out;
+  }
+  const gap = 3;
+  if (gt === 'drawers3s') { const hs = (H - 16) / 4, hb = 2 * hs + 4; out.push({ y: gap, h: hb }, { y: gap + hb + gap, h: hs }, { y: gap + hb + gap + hs + gap, h: hs }); return out; }
+  const n = gt === 'drawers2' ? 2 : 3, fh = (H - (n + 1) * gap) / n;
+  for (let i = 0; i < n; i++) out.push({ y: gap + i * (fh + gap), h: fh });
+  return out;
+}
 function drawerFronts(u) {
   const gt = geoType(u.type, u.W), H = u.H, out = [];
-  if (gt === 'drawers2' || gt === 'drawers3') { const n = gt === 'drawers2' ? 2 : 3, fh = (H - (n + 1) * 3) / n; for (let i = 0; i < n; i++) out.push(fh); }
+  if (gt === 'drawers2' || gt === 'drawers3' || gt === 'drawers3s') drawerLayout(u).forEach(l => out.push(l.h));
   else if (u.type === 'drawerDoor1' || u.type === 'drawerDoor2') out.push(180);
   else if (u.type === 'oven') out.push(155);
   else if (u.type === 'tallDrawers') { const fh = (H - 15) / 4; for (let i = 0; i < 4; i++) out.push(fh); }
@@ -846,7 +868,7 @@ function facadeWidths(u) {
   if (u.type === 'sink1') return [W - 4];
   if (u.type === 'oven') return [W - 3];
   if (gt === 'drawers2') return [W - 4, W - 4];
-  if (gt === 'drawers3') return [W - 4, W - 4, W - 4];
+  if (gt === 'drawers3' || gt === 'drawers3s') return [W - 4, W - 4, W - 4];
   if (gt === 'door2') { const l = (W - 6) / 2; return [l, l]; }
   if (u.type === 'wallOpen' || u.type === 'tallOpen') return [];
   if (u.type === 'tallFridge' || u.type === 'tallUtility') return [W - 4, W - 4];
@@ -1332,7 +1354,7 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
     const ds = drawerSysOf(group.userData);
 
     [sh1, sh2, sh3].forEach(y => makeBox(W - 2 * T, T, D, bodyMat, T, y, 0, group));
-    addDrawerUnit(group, W, D, T, yD + 1.5, 357, 567, ds);
+    addDrawerUnit(group, W, D, T, yD + 1.5, 357, W - 4, ds);
 
     makeBox(W - 2 * T - 2, ovenH - 20, D - 60, applBodyMat, T + 1, yO + 10, 20, group);
     makeBox(595, 595, 30, applGlassMat, 2.5, yO + 2.5, D - 15, group);
@@ -1549,14 +1571,14 @@ function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 
     (type === 'cargo' ? [0.12, 0.3, 0.48, 0.66, 0.84] : [0.25, 0.5, 0.75]).forEach(k => makeBox(bw, 6, D - 50, railMat, T + 20, 12 + k * fhB, -(D - 50), dg));
     [0, 1].forEach(i => makeBox(6, fhB - 60, 6, railMat, T + 20 + i * (bw - 6), 40, -30, dg));
 
-  } else if (gt === 'drawers2' || gt === 'drawers3') {
-    const n = (gt === 'drawers2') ? 2 : 3, gap = 3;
-    const frontH = (H - (n + 1) * gap) / n;
+  } else if (gt === 'drawers2' || gt === 'drawers3' || gt === 'drawers3s') {
+    const lay = drawerLayout({ type, W, H, handle });
     const ds = drawerSysOf(group.userData);
-    for (let i = 0; i < n; i++) {
-      const dg = addDrawerUnit(group, W, D, T, Legs_H + gap + i * (frontH + gap), frontH, W - 4, ds);
-      if (inner && n === 2 && i === n - 1) addInnerDrawer(group, dg, W, D, T, frontH);
-    }
+    lay.forEach((l, i) => {
+      const dg = addDrawerUnit(group, W, D, T, Legs_H + l.y, l.h, W - 4, ds);
+      if (inner && lay.length === 2 && i === 1) addInnerDrawer(group, dg, W, D, T, l.h);
+    });
+    group.userData.golaExplicit = golaOnFor({ handle });
 
   } else if (type === 'sink') {
     const leafW = (W - 6) / 2;
