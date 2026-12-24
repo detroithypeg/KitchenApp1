@@ -1049,6 +1049,7 @@ function buildWall(type, W, H, D, posX, Y, motion, info) {
       const cr = costModule(u, costPrices), edgeNote = /^front_panel/.test(costFrontType) ? 'кромка фасадов считается (МДФ панель)' : 'кромка фасадов не считается';
       script += `// ЛХДФ 3 мм задняя стенка: ${u.W - 3}x${u.H - 3}; цоколь ${Math.max(0, u.Legs_H - 5)} мм; ${edgeNote}\n`;
       script += `// Кромка дна: 1x${u.W} и 2x${u.D}; царги ${u.W - 2 * u.T}x100; полки ${u.W - 2 * u.T}x${u.D - 20}\n`;
+      if (typeof drillSummary === 'function') script += `// Присадка: ${drillSummary(u, cr.parts)}\n`;
       if (cr.joints) script += `// Евровинты дно/верх — боковины: ${u.D > 600 ? 3 : 2} на соединение (отступ 37 мм от переда и зада${u.D > 600 ? ', третье по центру' : ''}); всего ${cr.joints.confirm}\n`;
       (u.golaP || []).forEach(p => { script += `// Gola ${p.kind === 'L' ? 'L (Boyard RP051)' : 'C (Boyard RP050)'}: длина ${u.W}, вырез в боковинах 26 мм, высота ${Math.round(p.kind === 'L' ? p.yb - GOLA.L.cut : p.ya)}-${Math.round(p.yb)} мм от пола\n`; });
     }

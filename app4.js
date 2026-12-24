@@ -117,7 +117,7 @@ function costModule(u, P, rec) {
   const body = (w, h, q, name) => { r.body += a(w, h); if (rec) rec.push({ k: 'b', w: w, h: h / (q || 1), q: q || 1 }); const pl = Math.round(h / (q || 1)), pw = Math.round(w), cz = /^Царга/.test(name || ''); lastBody = { g: 'body', name: name || 'Деталь корпуса', w: cz ? Math.min(pw, pl) : pw, l: cz ? Math.max(pw, pl) : pl, q: q || 1, t: T, e: 0 }; r.parts.push(lastBody); };
   const edgeB = len => { r.edgeB += mm(len); if (lastBody) lastBody.e += Math.round(len / lastBody.q); };
   const front = (w, h, edge, name) => { r.front += a(w, h); if (rec) rec.push({ k: 'f', w: w, h: h, q: 1, pl: edge === false }); if (edge !== false && edgeOn) r.edgeF += mm(2 * (w + h)); r.parts.push({ g: 'front', name: name || (edge === false ? 'Цоколь' : 'Фасад'), w: Math.round(w), l: Math.round(h), q: 1, t: 16, e: (edge === false || !edgeOn) ? 0 : Math.round(2 * (w + h)) }); };
-  const door = (w, h) => { front(w, h, true, 'Фасад-дверь'); r.hinges += costHingeCount(h); r.handles += 1; };
+  const door = (w, h, y0) => { front(w, h, true, 'Фасад-дверь'); const dp = r.parts[r.parts.length - 1]; dp.door = { y0: y0 === undefined ? 2 : y0, n: costHingeCount(h) }; r.hinges += costHingeCount(h); r.handles += 1; };
   const shelf = () => { body(W - 2 * T, D - 20, 1, 'Полка'); edgeB(W - 2 * T); };
   const liftPrice = () => {
     const o = (typeof LIFT_OPTIONS !== 'undefined') ? LIFT_OPTIONS.find(x => x.id === u.liftMech) : null;
@@ -189,14 +189,14 @@ function costModule(u, P, rec) {
   } else if (t === 'tallFridge') {
     const sh = L + T + 1780;
     body(W - 2 * T, D, 1, 'Полка фиксированная'); edgeB(W - 2 * T);
-    door(W - 4, sh + T / 2 - 1.5 - (L + 2)); door(W - 4, (L + H - 2) - (sh + T / 2 + 1.5));
+    door(W - 4, sh + T / 2 - 1.5 - (L + 2), 2); door(W - 4, (L + H - 2) - (sh + T / 2 + 1.5), sh + T / 2 + 1.5 - L);
   } else if (t === 'pantry') {
     for (let k = 0; k < 5; k++) shelf();
     const lowH = 1098, upH = (L + H - 2) - (L + 1103);
-    if (W <= 600) { door(W - 4, lowH); door(W - 4, upH); } else { const fw = (W - 6) / 2; door(fw, lowH); door(fw, lowH); door(fw, upH); door(fw, upH); }
+    if (W <= 600) { door(W - 4, lowH, 2); door(W - 4, upH, 1103); } else { const fw = (W - 6) / 2; door(fw, lowH, 2); door(fw, lowH, 2); door(fw, upH, 1103); door(fw, upH, 1103); }
   } else if (t === 'tallUtility') {
     shelf(); shelf(); shelf();
-    door(W - 4, 1498); door(W - 4, (L + H - 2) - (L + 1503));
+    door(W - 4, 1498, 2); door(W - 4, (L + H - 2) - (L + 1503), 1503);
   } else if (t === 'tallDrawers') {
     const n = 4, fh = (H - (n + 1) * 3) / n;
     for (let i = 0; i < n; i++) { front(W - 4, fh); drawerBox(fh); }
@@ -204,15 +204,15 @@ function costModule(u, P, rec) {
     body(W - 2 * T, D, 1, 'Полка фиксированная'); edgeB(W - 2 * T); body(W - 2 * T, D, 1, 'Полка фиксированная'); edgeB(W - 2 * T);
     front(W - 4, 357); drawerBox(357); front(W - 4, 357); drawerBox(357);
     shelf(); shelf();
-    door(W - 4, (L + H - 2) - (L + T + 720 + T + 600 + T + 1.5));
+    door(W - 4, (L + H - 2) - (L + T + 720 + T + 600 + T + 1.5), null);
   } else if (t === 'tallOpen') {
     for (let k = 0; k < 6; k++) shelf();
   } else if (t === 'tower') {
     for (let i = 0; i < 3; i++) { body(W - 2 * T, D, 1, 'Полка фиксированная'); edgeB(W - 2 * T); }
     front(W - 4, 357, true, 'Фасад ящика'); drawerBox(357);
     const fH = towerFacadeH(u);
-    if (u.upper === 'double') { const fw = (W - 6) / 2; door(fw, fH); door(fw, fH); }
-    else door(W - 4, fH);
+    if (u.upper === 'double') { const fw = (W - 6) / 2; door(fw, fH, null); door(fw, fH, null); }
+    else door(W - 4, fH, null);
     const n = towerShelfLayout(u).ys.length;
     for (let i = 0; i < n; i++) shelf();
     if (u.lift) {
