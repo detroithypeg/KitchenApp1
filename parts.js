@@ -1,9 +1,9 @@
 // ===== parts.js: единый список деталей, соединения, раскрой =====
 // Источник правды для деталей — costModule() (app4.js): он отдаёт r.parts. Здесь: правила соединений и отчёт «Детали».
-const JOINT_RULES = { pitchMm: 150, minPerJoint: 2, pinsPerShelf: 4, backFixPitchMm: 150 };
+const JOINT_RULES = { edgeOffsetMm: 37, midHoleDepth: 600, pinsPerShelf: 4, backFixPitchMm: 150 };
 
 function partsJoints(u, parts) {
-  const n = Math.max(JOINT_RULES.minPerJoint, Math.ceil(u.D / JOINT_RULES.pitchMm)), list = [];
+  const n = u.D > JOINT_RULES.midHoleDepth ? 3 : 2, list = [];
   const add = (name, q) => { if (q > 0) list.push({ name, q }); };
   const cnt = nm => parts.filter(p => p.name === nm).reduce((s, p) => s + p.q, 0);
   const bottom = cnt('Дно'), top = cnt('Верхняя панель'), fixed = cnt('Полка фиксированная'), cf = cnt('Царга передняя'), cr = cnt('Царга задняя');
@@ -47,6 +47,7 @@ function partsRender() {
   d.rows.forEach(x => { h += '<tr style="border-top:1px solid #0001;">' + td(x.mat) + td(x.name) + td(x.l, 1) + td(x.w, 1) + td(x.q, 1) + td(x.e ? (x.e / 1000).toFixed(2) : '—', 1) + td([...x.mods].join(', ')) + '</tr>'; });
   h += '</table><h3 style="margin:16px 0 6px;">Крепёж и соединения</h3><table style="font-size:13px;border-collapse:collapse;">';
   Object.keys(d.fast.byJoint).forEach(k => { h += '<tr>' + td(k) + td('евровинт 7×50: ' + d.fast.byJoint[k], 1) + '</tr>'; });
+  h += '<tr><td colspan="2" style="padding:5px 8px;color:var(--ink2);">Отверстия на панели: по одному с отступом ' + JOINT_RULES.edgeOffsetMm + ' мм от переда и от зада, при глубине больше ' + JOINT_RULES.midHoleDepth + ' мм ещё одно по центру.</td></tr>';
   h += '<tr style="border-top:1px solid #0001;font-weight:700;">' + td('Всего евровинтов') + td(d.fast.confirm, 1) + '</tr><tr>' + td('Полкодержатели') + td(d.fast.shelfPins, 1) + '</tr><tr>' + td('Крепёж задней стенки 3,5×16 (шаг ' + JOINT_RULES.backFixPitchMm + ' мм)') + td(d.fast.backFix, 1) + '</tr></table>';
   if (d.gola.length) {
     h += '<h3 style="margin:16px 0 6px;">Профили Gola и вырезы в боковинах</h3><table style="font-size:13px;border-collapse:collapse;">';
