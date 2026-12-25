@@ -1,6 +1,6 @@
-const CACHE = 'kitchen-v37';
-const CORE = ['./', 'index.html', 'app1.js', 'app2.js', 'app3.js', 'app4.js', 'parts.js', 'manifest.json',
-  'icon-192.png', 'icon-512.png', 'textures/decors.js', 'textures/mdf_decors.js', 'textures/mdf_agt.js', 'textures/countertops/decors.js', 'models/handles/handles.js'];
+const CACHE = 'kitchen-v38';
+const CORE = ['./', 'index.html', 'app1.js', 'app2.js', 'app3.js', 'app4.js', 'parts.js', 'app6.js', 'manifest.json',
+  'icon-192.jpg', 'icon-512.jpg', 'textures/lamarty.js', 'textures/decors.js', 'textures/mdf_decors.js', 'textures/mdf_agt.js', 'textures/countertops/decors.js', 'models/handles/handles.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(

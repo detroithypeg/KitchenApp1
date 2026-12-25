@@ -38,27 +38,28 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 container.appendChild(renderer.domElement);
 renderer.domElement.style.touchAction = 'none';
 
-(function () {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
-  const g = c.getContext('2d');
-  const grad = g.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0, '#ffffff'); grad.addColorStop(0.45, '#cfd6df'); grad.addColorStop(0.5, '#555555'); grad.addColorStop(1, '#222222');
-  g.fillStyle = grad; g.fillRect(0, 0, 512, 256);
-  g.fillStyle = '#ffffff';
-  for (let i = 0; i < 6; i++) g.fillRect(i * 90 + 20, 40, 30, 90);
-  const tex = new THREE.CanvasTexture(c);
-  tex.mapping = THREE.EquirectangularReflectionMapping;
-  scene.environment = new THREE.PMREMGenerator(renderer).fromEquirectangular(tex).texture;
-})();
+// ---- цвет: все цвета и картинки в коде заданы как sRGB, свет считается в линейном пространстве ----
+renderer.outputEncoding = THREE.sRGBEncoding;
+THREE.ShaderChunk.map_fragment = 'diffuseColor.rgb = pow(max(diffuseColor.rgb, vec3(0.0)), vec3(2.2));\n' +
+  THREE.ShaderChunk.map_fragment.replace('texelColor = mapTexelToLinear( texelColor );', 'texelColor.rgb = pow(texelColor.rgb, vec3(2.2));');
+THREE.ShaderChunk.emissivemap_fragment = 'totalEmissiveRadiance = pow(max(totalEmissiveRadiance, vec3(0.0)), vec3(2.2));\n' + THREE.ShaderChunk.emissivemap_fragment;
 
-if (THREE.RGBELoader) {
-  new THREE.RGBELoader().setDataType(THREE.UnsignedByteType).load('textures/env/env.hdr', (tex) => {
-    tex.mapping = THREE.EquirectangularReflectionMapping;
-    const pm = new THREE.PMREMGenerator(renderer);
-    scene.environment = pm.fromEquirectangular(tex).texture;
-    tex.dispose(); pm.dispose();
-  }, undefined, () => {});
-}
+// ---- окружение: светлая комната с потолочным светом и окном, от неё идут мягкий свет и отражения ----
+(function () {
+  const env = new THREE.Scene(), geo = new THREE.BoxGeometry(1, 1, 1);
+  const box = (l, w, h, d, x, y, z, side) => {
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: side || THREE.FrontSide }));
+    m.material.color.setScalar(Math.pow(l, 1 / 2.2)); m.scale.set(w, h, d); m.position.set(x, y, z); env.add(m); return m;
+  };
+  box(0.60, 12, 6, 12, 0, 1.5, 0, THREE.BackSide);
+  box(0.30, 12, 0.1, 12, 0, -1.45, 0);
+  box(0.55, 12, 0.1, 12, 0, 4.4, 0);
+  box(1.6, 2.6, 0.1, 1.1, -2.6, 4.3, 1.5); box(1.6, 2.6, 0.1, 1.1, 2.6, 4.3, 1.5);
+  box(3.0, 2.2, 2.6, 0.1, -3.2, 1.6, 5.9); box(2.2, 1.6, 2.6, 0.1, 3.4, 1.6, 5.9);
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromScene(env, 0.03).texture;
+  pm.dispose();
+})();
 
 const controls = new THREE.OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -67,15 +68,14 @@ controls.minDistance = 600;
 controls.maxDistance = 9000;
 controls.target.set(1500, 450, 250);
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0xb8b0a4, 0.5));
-const dirLight = new THREE.DirectionalLight(0xffffff, 0.7);
-dirLight.position.set(2500, 3800, 3200);
+const dirLight = new THREE.DirectionalLight(0xfff6ea, 0.5);
+dirLight.position.set(2500, 3300, 3900);
 dirLight.target.position.set(1500, 0, 300);
 scene.add(dirLight.target);
 dirLight.castShadow = true;
 dirLight.shadow.mapSize.set(2048, 2048);
 Object.assign(dirLight.shadow.camera, { left: -5000, right: 5000, top: 5000, bottom: -5000, near: 100, far: 12000 });
-dirLight.shadow.bias = -0.0005;
+dirLight.shadow.bias = -0.0004; dirLight.shadow.normalBias = 1.5;
 scene.add(dirLight);
 
 // ---- материалы ----
@@ -83,43 +83,26 @@ const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf1f2f6, roughness: 0.5
 const doorMat = new THREE.MeshStandardMaterial({ color: 0xc49a62, roughness: 0.5 });
 
 const mdfRelief = { value: 0 };
-doorMat.defaultAttributeValues = { color:[1,1,1], uv:[0,0], uv2:[0,0], mdfFace:[0,0,0] };
-doorMat.extensions = { derivatives: true };
-doorMat.onBeforeCompile = shader => {
- shader.uniforms.mdfProfile = mdfRelief;
- shader.vertexShader = 'attribute vec3 mdfFace; varying vec3 vMdfFace;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvMdfFace = mdfFace;');
- shader.fragmentShader = `uniform float mdfProfile; varying vec3 vMdfFace;
-float mdfGroove(float x,float w){return 1.0-smoothstep(0.0,w,abs(x));}
-float mdfHeight(vec2 p,float k){
- vec2 a=min(p,1.0-p);
- float f=min(a.x,a.y), frame=smoothstep(.15,.19,f);
- if(k<1.5) return -3.0*frame;
- if(k<2.5) return -1.6*smoothstep(.12,.15,f)-2.4*smoothstep(.18,.22,f);
- if(k<3.5) return -2.0*(mdfGroove(f-.12,.015)+mdfGroove(f-.19,.015));
- if(k<4.5){float top=.85-.37*pow(abs(p.x-.5),2.0); float ar=min(min(a.x,p.y),top-p.y);return -3.0*smoothstep(.14,.18,ar);}
- float m=smoothstep(.035,.07,f);
- if(k<5.5) return -2.3*m*mdfGroove(fract(p.x*12.0)-.5,.34);
- if(k<6.5) return -1.8*m*(.5+.5*cos(p.x*50.2655));
- return -2.3*frame-1.6*smoothstep(.19,.22,f)*mdfGroove(fract(p.x*12.0)-.5,.35);
+// патина: темнее или светлее в углублениях профиля (атрибут cavity 0…1)
+const patinaColor = { value: new THREE.Color(0x3a2416) }, patinaK = { value: 0 };
+const PATINA_LOOK = { 'Коричневая': [0x4a2c18, .75], 'Чёрная': [0x14110f, .75], 'Золотая': [0xb8892e, .8], 'Серебряная': [0xb4b6b8, .8], 'Шампань': [0xc9b48c, .75], 'Фисташка': [0x93a878, .75], 'Белая': [0xf4f1ea, .8], 'Сусальное золото': [0xd9a520, .95], 'Голубая': [0x86a6b8, .75], 'Серая': [0x77787a, .75] };
+function setPatina(name) { const p = PATINA_LOOK[name]; patinaK.value = p ? p[1] : 0; if (p) patinaColor.value.setHex(p[0]); }
+function patinaHook(mat, colorU, kU) {
+ mat.defaultAttributeValues = { color: [1, 1, 1], uv: [0, 0], uv2: [0, 0], cavity: [0] };
+ mat.onBeforeCompile = shader => {
+  shader.uniforms.patinaColor = colorU; shader.uniforms.patinaK = kU;
+  shader.vertexShader = 'attribute float cavity; varying float vCavity;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCavity = cavity;');
+  shader.fragmentShader = 'uniform vec3 patinaColor; uniform float patinaK; varying float vCavity;\n' + shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, pow(patinaColor, vec3(2.2)), clamp(vCavity, 0.0, 1.0) * patinaK);');
+ };
 }
-` + shader.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-float mdfH=mdfHeight(vMdfFace.xy,mdfProfile)*vMdfFace.z;
-vec3 mdfDx=dFdx(-vViewPosition), mdfDy=dFdy(-vViewPosition);
-vec3 mdfRx=cross(mdfDy,normal), mdfRy=cross(normal,mdfDx);
-float mdfDet=dot(mdfDx,mdfRx);
-vec3 mdfGradient=sign(mdfDet)*(dFdx(mdfH)*mdfRx+dFdy(mdfH)*mdfRy);
-if(mdfProfile>0.5 && vMdfFace.z>0.5 && abs(mdfDet)>0.000001){
- normal=normalize(abs(mdfDet)*normal-mdfGradient);
- diffuseColor.rgb*=1.0+0.035*mdfH;
-}`);
-};
-const hdfMat = new THREE.MeshLambertMaterial({ color: 0xc9b79a });
+patinaHook(doorMat, patinaColor, patinaK);
+const hdfMat = new THREE.MeshStandardMaterial({ color: 0xc9b79a, roughness: 0.7 });
 const legMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.2, metalness: 0.8 });
 const handleMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.3, metalness: 0.6 });
 const skirtMat = new THREE.MeshStandardMaterial({ color: 0xf4f2ee, roughness: 0.6 });
 const hingeMat = new THREE.MeshStandardMaterial({ color: 0xc8cdd2, roughness: 0.35, metalness: 0.9 });
 const railMat = new THREE.MeshStandardMaterial({ color: 0x9a9fa5, roughness: 0.4, metalness: 0.8 });
-const edgeMat = new THREE.LineBasicMaterial({ color: 0x555555 });
+const edgeMat = new THREE.LineBasicMaterial({ color: 0x1c1a18, transparent: true, opacity: 0.2, depthWrite: false });
 const applGlassMat = new THREE.MeshStandardMaterial({ color: 0x17181b, roughness: 0.25, metalness: 0.3 });
 const applDarkMat = new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.15, metalness: 0.4 });
 const applSteelMat = new THREE.MeshStandardMaterial({ color: 0xbfc3c8, roughness: 0.35, metalness: 0.85 });
@@ -130,14 +113,12 @@ function drawerMat(color) {
   return drawerMats[color];
 }
 
-const SURF_DIFFUSE = 0.55;
 function setSurface(mat, color, tex) {
-  const c = new THREE.Color(color);
   mat.map = tex || null;
-  mat.emissiveMap = tex || null;
-  mat.color.copy(c).multiplyScalar(SURF_DIFFUSE);
-  mat.emissive.copy(c).multiplyScalar(1 - SURF_DIFFUSE);
-  if ('envMapIntensity' in mat) mat.envMapIntensity = 0.35;
+  mat.emissiveMap = null;
+  mat.color.set(color);
+  if (tex && tex.__gain) mat.color.multiplyScalar(tex.__gain); // карта волокон чуть темнее единицы, возвращаем яркость
+  if (mat.emissive) mat.emissive.setHex(0);
   mat.needsUpdate = true;
 }
 setSurface(doorMat, 0xc49a62);
@@ -145,13 +126,14 @@ setSurface(bodyMat, 0xf1f2f6);
 setSurface(hdfMat, 0xc9b79a);
 
 const wallMats = {
-  left: new THREE.MeshLambertMaterial({ color: 0x000000 }),
-  right: new THREE.MeshLambertMaterial({ color: 0x000000 }),
-  back: new THREE.MeshLambertMaterial({ color: 0x000000 })
+  left: new THREE.MeshStandardMaterial({ roughness: 0.95 }),
+  right: new THREE.MeshStandardMaterial({ roughness: 0.95 }),
+  back: new THREE.MeshStandardMaterial({ roughness: 0.95 })
 };
+let wallHex = 0xe3dfd8, floorKey = 'oakMid';
 function paintWall(hex) {
   const c = new THREE.Color(hex);
-  Object.values(wallMats).forEach(m => { m.color.copy(c).multiplyScalar(0.4); m.emissive.copy(c).multiplyScalar(0.6); });
+  Object.values(wallMats).forEach(m => m.color.copy(c)); wallHex = c.getHex();
 }
 paintWall(0xe3dfd8);
 const roomWalls = { left: null, right: null, back: null };
@@ -159,7 +141,11 @@ const roomSkirts = { left: null, right: null, back: null };
 function setWallColor(hex, el) { clearActive(el); paintWall(hex); }
 
 // ---- пол ----
-function makePlanks(tones) {
+function makePlanks(tones, id) {
+  const im = new Image();
+  im.onload = () => { if (floorKey === id) { const t = canvasToFloorTexture(im); t.needsUpdate = true; t.__mm = 2000; applyFloorTexture(t); } };
+  im.crossOrigin = 'anonymous';
+  im.src = 'textures/lib/floor-' + id + '.webp';
   const c = document.createElement('canvas'); c.width = 512; c.height = 512;
   const g = c.getContext('2d');
   for (let i = 0; i < 8; i++) {
@@ -190,9 +176,9 @@ function makeConcrete() {
   return c;
 }
 const FLOORS = {
-  oakLight: () => makePlanks(['#d2b48c', '#c9aa80', '#d8bc94', '#c4a47a']),
-  oakMid: () => makePlanks(['#b89a76', '#c2a582', '#ad8f6b', '#bda07c']),
-  oakDark: () => makePlanks(['#6b4a30', '#5e402a', '#74523a', '#664630']),
+  oakLight: () => makePlanks(['#d2b48c', '#c9aa80', '#d8bc94', '#c4a47a'], 'oakLight'),
+  oakMid: () => makePlanks(['#b89a76', '#c2a582', '#ad8f6b', '#bda07c'], 'oakMid'),
+  oakDark: () => makePlanks(['#6b4a30', '#5e402a', '#74523a', '#664630'], 'oakDark'),
   concrete: () => makeConcrete(),
   tileWhite: () => makeTiles('#f2f2f2', '#c8c8c8'),
   tileGray: () => makeTiles('#80838a', '#5d5f64')
@@ -200,20 +186,20 @@ const FLOORS = {
 function canvasToFloorTexture(canvas) {
   const t = new THREE.CanvasTexture(canvas);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
   return t;
 }
-const floorMat = new THREE.MeshLambertMaterial({ map: canvasToFloorTexture(FLOORS.oakMid()), side: THREE.DoubleSide });
-floorMat.color.setScalar(0.4);
-floorMat.emissive.setScalar(0.6);
-floorMat.emissiveMap = floorMat.map;
+const floorMat = new THREE.MeshStandardMaterial({ map: canvasToFloorTexture(FLOORS.oakMid()), side: THREE.DoubleSide, roughness: 0.55 });
+function floorFit(tex) { const mm = tex.__mm || 1000; tex.repeat.set(wallLength / mm, roomDepth / mm); }
 function applyFloorTexture(tex) {
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(wallLength / 1000, roomDepth / 1000);
-  floorMat.map = tex; floorMat.emissiveMap = tex; floorMat.needsUpdate = true;
+  floorFit(tex);
+  floorMat.map = tex; floorMat.needsUpdate = true;
 }
-function setFloor(key, el) { clearActive(el); applyFloorTexture(canvasToFloorTexture(FLOORS[key]())); }
+function setFloor(key, el) { if (el) clearActive(el); if (!FLOORS[key]) return; floorKey = key; floorMat.roughness = /^tile/.test(key) ? 0.25 : /^oak/.test(key) ? 0.55 : 0.85; applyFloorTexture(canvasToFloorTexture(FLOORS[key]())); }
 function loadFloorTexture(input) {
   if (!input.files || !input.files[0]) return;
+  floorKey = '';
   new THREE.TextureLoader().load(URL.createObjectURL(input.files[0]), (tex) => applyFloorTexture(tex));
 }
 
@@ -229,7 +215,7 @@ function addRoomBox(w, h, d, mat, x, y, z) {
 }
 function buildRoom() {
   while (roomGroup.children.length > 0) roomGroup.remove(roomGroup.children[0]);
-  floorMat.map.repeat.set(wallLength / 1000, roomDepth / 1000);
+  floorFit(floorMat.map);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(wallLength, roomDepth), floorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(wallLength / 2, 0, roomDepth / 2);
@@ -241,8 +227,10 @@ function buildRoom() {
   roomSkirts.back = addRoomBox(wallLength, 80, 10, skirtMat, wallLength / 2, 40, 5);
   roomSkirts.left = addRoomBox(10, 80, roomDepth, skirtMat, 5, 40, roomDepth / 2);
   roomSkirts.right = addRoomBox(10, 80, roomDepth, skirtMat, wallLength - 5, 40, roomDepth / 2);
-  dirLight.position.set(wallLength / 2 + 1000, 3800, 3200);
+  dirLight.position.set(wallLength / 2 + 1000, 3000, 4300);
   dirLight.target.position.set(wallLength / 2, 0, 300);
+  const sc = dirLight.shadow.camera, sr = Math.max(1800, Math.hypot(wallLength, roomDepth, roomHeight) * 0.62);
+  Object.assign(sc, { left: -sr, right: sr, top: sr, bottom: -sr }); sc.updateProjectionMatrix();
   controls.target.set(wallLength / 2, 450, 250);
 }
 buildRoom();
@@ -387,33 +375,66 @@ function boraBars(root,w,h,z) {
 
 
 const BORA_MODELS = {
- adel:{n:'Адель',t:20,r:80,pr:[[0,10],[66,10],[70,9],[74,7],[80,5]],pe:0,pf:0,bw:0,ins:1},
+ adel:{n:'Адель',butt:1,t:20,r:80,pr:[[0,10],[66,10],[70,9],[74,7],[80,5]],pe:0,pf:0,bw:0,ins:1},
  irida:{n:'Ирида',t:20,r:70,pr:[[0,9],[1,10],[38,10],[44,8.6],[50,9.4],[56,8.8],[62,6],[70,4]],pe:-1,pf:3,bw:22,ins:1},
  annet:{n:'Аннет',t:20,r:70,pr:[[0,9],[1,10],[38,10],[44,8.6],[50,9.4],[56,8.8],[62,6],[70,4]],pe:-1,pf:3,bw:22,ins:1},
- afrodita:{n:'Афродита',t:20,r:70,pr:[[0,9],[1,10],[6,10],[7,8.8],[9,8.8],[10,10],[38,10],[44,8.6],[50,9.4],[56,8.8],[62,6],[70,4]],pe:-1,pf:3,bw:22,ins:1},
+ afrodita:{n:'Афродита',beads:52,t:20,r:70,pr:[[0,9],[1,10],[6,10],[7,8.8],[9,8.8],[10,10],[38,10],[44,8.6],[50,9.4],[56,8.8],[62,6],[70,4]],pe:-1,pf:3,bw:22,ins:1},
  gratsiya:{n:'Грация',t:20,r:70,pr:[[0,9],[1,10],[6,10],[7,8.8],[9,8.8],[10,10],[38,10],[44,8.6],[50,9.4],[56,8.8],[62,6],[70,4]],pe:-1,pf:3,bw:22,ins:1},
- arka:{n:'Арка',t:20,r:60,pr:[[0,10],[1,10],[8,10],[12,7.8],[20,9.5],[44,9.5],[52,6.5],[60,4]],pe:-1,pf:3,bw:18,sag:28,ins:1},
+ arka:{n:'Арка',butt:1,t:20,r:60,pr:[[0,10],[1,10],[8,10],[12,7.8],[20,9.5],[44,9.5],[52,6.5],[60,4]],pe:-1,pf:3,bw:18,sag:28,ins:1},
  ferrera:{n:'Феррера',t:20,r:88,pr:[[0,10],[4,10],[10,10],[16,7],[22,9.5],[34,9.5],[44,8],[54,9],[64,7.5],[76,5.5],[88,3.5]],pe:-1,pf:3,bw:24,ins:1},
  milano:{n:'Милано',t:21,r:21,pr:[[0,10.5],[8,10.5],[8.8,9.2],[21,9.2]],pe:8.6,pf:8.6,bw:0},
  bergamo:{n:'Бергамо',t:21,r:21,pr:[[0,10.5],[8,10.5],[8.8,9.2],[21,9.2]],pe:8.6,pf:8.6,bw:0},
- reechny:{n:'Реечный',t:24,r:52,pr:[[0,12],[52,12]],slats:1},
- ilvento:{n:'Ильвенто',t:22,r:60,pr:[[0,11],[60,11]],louver:1},
+ reechny:{n:'Реечный',butt:1,t:24,r:52,pr:[[0,12],[52,12]],slats:1},
+ ilvento:{n:'Ильвенто',butt:1,t:22,r:60,pr:[[0,11],[60,11]],louver:1},
  palermo:{n:'Палермо',t:20,slab:1},
  parma:{n:'Парма ДекШпон',t:20,slab:1}
 };
-function boraBuilder() {
- const P=[],U=[]; const v=(x,y,z)=>{P.push(x,y,z);U.push((x+500)/1000,(y+500)/1000);};
- return {P,U,tri(a,b,c){v(...a);v(...b);v(...c);},quad(a,b,c,d){this.tri(a,b,c);this.tri(a,c,d);},
+// frame: {w,h,r,joint,cav} — ширина рамки для направления волокон и глубина патины
+function boraBuilder(frame) {
+ const P=[],U=[],C=[],F=frame;
+ const cavAt=(x,y)=>{ if(!F||!F.cav) return 0; const u=F.sag?Math.max(0,1-Math.pow(x/(F.w/2),2))*F.sag/F.r:0, i=Math.min(F.w/2-Math.abs(x), y>0?(F.h/2-y)/(1-u):F.h/2+y), c=F.cav;
+  if(i<=c[0][0]) return c[0][1]; for(let k=1;k<c.length;k++) if(i<=c[k][0]){const a=c[k-1],b=c[k],t=(i-a[0])/Math.max(1e-3,b[0]-a[0]);return a[1]+(b[1]-a[1])*t;} return c[c.length-1][1]; };
+ const CUTS=F&&F.joint==='butt'?[F.w/2-F.r,F.r-F.w/2]:[];
+ const tri=(a,b,c,q=0)=>{
+  if(q<CUTS.length){ const X=CUTS[q], T=[a,b,c], s=T.map(p=>Math.abs(p[0]-X)<.01?0:Math.sign(p[0]-X));
+   if(!(s.includes(1)&&s.includes(-1))) return tri(a,b,c,q+1);
+   for(const side of [-1,1]){const poly=[];for(let k=0;k<3;k++){const A=T[k],B=T[(k+1)%3],sa=s[k],sb=s[(k+1)%3];if(sa===0||sa===side)poly.push(A);if(sa*sb<0){const t=(X-A[0])/(B[0]-A[0]);poly.push(A.map((v,n)=>v+(B[n]-v)*t));}}
+    for(let k=1;k<poly.length-1;k++)tri(poly[0],poly[k],poly[k+1],q+1);} return; }
+  const nx=(b[1]-a[1])*(c[2]-a[2])-(b[2]-a[2])*(c[1]-a[1]), ny=(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]), nz=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+  const ax=Math.abs(nx),ay=Math.abs(ny),flat=Math.abs(nz)>.25*(ax+ay), mx=(a[0]+b[0]+c[0])/3, my=(a[1]+b[1]+c[1])/3;
+  let rail=false; if(F&&F.r&&F.joint){const dx=F.w/2-Math.abs(mx),dy=F.h/2-Math.abs(my); rail = dy<F.r && (F.joint==='butt' ? dx>=F.r : dy<dx);}
+  for(const p of [a,b,c]){P.push(p[0],p[1],p[2]); C.push(cavAt(p[0],p[1]));
+   const u=flat?p[0]:(ax>ay?p[2]+p[0]:p[0]), v=flat?p[1]:(ax>ay?p[1]:p[2]+p[1]);
+   if(rail) U.push((v+137)/1000,(u+500)/1000); else U.push((u+500+(F&&F.joint&&mx>F.w/2-F.r?211:0))/1000,(v+500)/1000);}
+ };
+ return {P,U,tri,quad(a,b,c,d){tri(a,b,c);tri(a,c,d);},
   box(x0,x1,y0,y1,z0,z1){const A=[x0,y0,z1],B=[x1,y0,z1],C=[x1,y1,z1],D=[x0,y1,z1],E=[x0,y0,z0],F=[x1,y0,z0],G=[x1,y1,z0],H=[x0,y1,z0];this.quad(A,B,C,D);this.quad(F,E,H,G);this.quad(E,A,D,H);this.quad(B,F,G,C);this.quad(D,C,G,H);this.quad(E,F,B,A);},
-  geometry(){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.computeVertexNormals();return g;}};
+  geometry(){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));if(F&&F.cav)g.setAttribute('cavity',new THREE.Float32BufferAttribute(C,1));g.computeVertexNormals();return g;}};
+}
+function boraCavity(m) {
+ if(!m.pr||m.slats||m.louver) return null;
+ const zAt=i=>{for(let k=1;k<m.pr.length;k++)if(i<=m.pr[k][0]){const a=m.pr[k-1],b=m.pr[k];return a[1]+(b[1]-a[1])*(i-a[0])/Math.max(1e-3,b[0]-a[0]);}return m.pr[m.pr.length-1][1];};
+ const out=[]; for(const [i] of m.pr){let top=-99;for(let q=-9;q<=9;q++)top=Math.max(top,zAt(Math.max(0,Math.min(m.r,i+q))));out.push([i,Math.min(1,Math.max(0,(top-zAt(i)-.3)/2.2))]);}
+ out[0][1]=0; out[out.length-1][1]=1; if(m.bw) out.push([m.r+m.bw*.35,.55],[m.r+m.bw,0]); else out.push([m.r+5,0]);
+ return out;
 }
 function boraRing(w,h,i,sag,r) {
  const a=w/2-i,b=h/2-i,pts=[[-a,-b],[a,-b]],M=sag?14:1;
  for(let k=0;k<=M;k++){const x=a-(2*a)*k/M,u=Math.max(0,1-Math.pow(x/(w/2),2));pts.push([x,h/2-i+(sag?sag*(i/r)*u:0)]);}
  return pts;
 }
+// «жемчужник» по внутреннему краю рамки
+function boraBeads(root,id,w,h,mat) {
+ const m=BORA_MODELS[id]; if(!m||!m.beads||w<2*m.r+60||h<2*m.r+60) return;
+ const a=w/2-m.beads,b=h/2-m.beads,z=8.6*m.t/20,st=6,nx=Math.floor(2*a/st),ny=Math.floor(2*b/st),o=new THREE.Object3D();
+ const g=new THREE.SphereGeometry(2.6,7,5),im=new THREE.InstancedMesh(g,mat,2*(nx+ny)); let i=0;
+ g.setAttribute('cavity',new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(.45),1));
+ const put=(x,y)=>{o.position.set(x,y,z);o.updateMatrix();im.setMatrixAt(i++,o.matrix);};
+ for(let k=0;k<nx;k++){const x=-a+(k+.5)*2*a/nx;put(x,b);put(x,-b);} for(let k=0;k<ny;k++){const y=-b+(k+.5)*2*b/ny;put(a,y);put(-a,y);}
+ im.raycast=()=>{}; root.add(im);
+}
 function boraFrontData(id,w,h,d,insert) {
- const m=BORA_MODELS[id],B=boraBuilder(),t=m.t,hz=t/2;
+ const m=BORA_MODELS[id],B=boraBuilder({w,h,r:m.r||0,sag:m.sag||0,joint:m.r?(m.butt?'butt':'miter'):'',cav:boraCavity(m)}),t=m.t,hz=t/2;
  const slab=()=>{B.box(-w/2,w/2,-h/2,h/2,-hz,hz);};
  if(m.slab){slab(); if(id==='palermo'){const ring=(i,z)=>boraRing(w,h,i,0,1).map(p=>[p[0],p[1],z]);const pr=[[26,10],[28,15.5],[32,15.5],[34,10]];for(let k=0;k<pr.length-1;k++){const A=ring(pr[k][0],pr[k][1]),C=ring(pr[k+1][0],pr[k+1][1]);for(let j=0;j<A.length;j++){const n=(j+1)%A.length;B.quad(A[j],A[n],C[n],C[j]);}}}return {geo:B.geometry(),hole:null};}
  const r=m.r; if(w<2*r+60||h<2*r+60) return null;
@@ -492,25 +513,31 @@ function mdfFrontData(id,w,h,d) {
  return {geo:B.geometry()};
 }
 
+// у каждой детали свой участок рисунка, иначе все фасады выглядят копиями
+let uvSeed = 0;
+function uvShift(geo, x, y, w, h, parent) {
+  const pp = parent && parent.position, n = Math.sin((uvSeed + 1) * 12.9898 + x * 0.371 + y * 0.113 + w * 0.057 + h * 0.029 + (pp ? pp.x * 0.217 + pp.y * 0.071 : 0)) * 43758.5453;
+  const a = n - Math.floor(n), b = (a * 97.3) % 1, uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) + a * 1.7, uv.getY(i) + b * 0.9);
+}
 function makeBox(w, h, d, mat, x, y, z, parent, relief = false) {
   const geo = new THREE.BoxGeometry(w, h, d);
   const uv = geo.attributes.uv;
-  if (relief) {
-    const coords = new Float32Array(uv.count * 3);
-    for (let i = 16; i < 20; i++) coords.set([uv.getX(i), uv.getY(i), 1], i*3);
-    geo.setAttribute('mdfFace', new THREE.BufferAttribute(coords, 3));
-  }
-  const dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  // волокна: у фасадов и боковин вдоль высоты, у полок, дна, планок и цоколя вдоль длины
+  const along = (relief || h >= 250) ? 'y' : (w >= d ? 'x' : 'z');
+  const dims = [[d, h, 'z', 'y'], [d, h, 'z', 'y'], [w, d, 'x', 'z'], [w, d, 'x', 'z'], [w, h, 'x', 'y'], [w, h, 'x', 'y']];
   for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) {
-    const i = f * 4 + v;
-    uv.setXY(i, uv.getX(i) * dims[f][0] / 1000, uv.getY(i) * dims[f][1] / 1000);
+    const i = f * 4 + v, q = dims[f], a = uv.getX(i) * q[0] / 1000, b = uv.getY(i) * q[1] / 1000;
+    if (q[2] === along) uv.setXY(i, b, a); else uv.setXY(i, a, b);
   }
   const bm = relief && boraFront.model && BORA_MODELS[boraFront.model] && d > 6 ? boraFrontData(boraFront.model, w, h, d, BORA_MODELS[boraFront.model].ins ? boraFront.insert : 'panel') : null;
   const mm = (!bm && relief && mdfState.active && mdfState.id !== 'plain' && mdfState.id in MDF_MILLS && d > 10) ? mdfFrontData(mdfState.id, w, h, d) : null;
   const mesh = new THREE.Mesh(bm ? bm.geo : (mm ? mm.geo : geo), mat);
   if (mm) geo.dispose();
+  uvShift(mesh.geometry, x, y, w, h, parent);
   if (bm) {
     geo.dispose();
+    boraBeads(mesh, boraFront.model, w, h, mat);
     if (bm.hole) {
       const sh = new THREE.Shape(bm.hole.pts.map(p => new THREE.Vector2(p[0], p[1])));
       const pane = new THREE.Mesh(new THREE.ShapeGeometry(sh), boraGlass);
@@ -641,6 +668,7 @@ function golaExtrude(pts, x0, x1, mat) {
   const g = new THREE.ExtrudeGeometry(sh, { depth: x1 - x0, bevelEnabled: false, curveSegments: 4 });
   g.rotateY(-Math.PI / 2); g.translate(x1, 0, 0);
   const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 1000, uv.getY(i) / 1000);
+  uvShift(g, x0, 0, x1 - x0, 1, null);
   const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true;
   if (mat === bodyMat) { const e = new THREE.LineSegments(new THREE.EdgesGeometry(g, 30), edgeMat); e.raycast = () => {}; m.add(e); }
   return m;
@@ -1270,6 +1298,7 @@ function addInnerDrawer(group, dGroup, W, D, T, frontH) {
 function drawerSysOf(u) { return HARDWARE.drawer.find(x => x.id === (u.ds || currentDrawer)) || HARDWARE.drawer[0]; }
 
 function buildModuleGeometry(group, type, W, H = 760, D = 500, T = 16, Legs_H = 100) {
+  { const k = modules.indexOf(group); uvSeed = k < 0 ? modules.length : k; }
   while (group.children.length > 0) group.remove(group.children[0]);
   group.liftRig = null; group.liftPivot = null;
   const old = group.userData || {};

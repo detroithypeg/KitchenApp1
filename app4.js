@@ -1,3 +1,18 @@
+// ---- встроенные окна вместо системных confirm/prompt/alert (их может блокировать просмотр внутри другой страницы) ----
+function askBox(text, ok, okText, value, done) {
+  const w = document.createElement('div'); w.className = 'ask-box'; w.setAttribute('role', 'alertdialog'); w.setAttribute('aria-modal', 'true');
+  const b = document.createElement('div'), t = document.createElement('p'), row = document.createElement('div'); row.className = 'ask-row'; t.textContent = text; b.append(t);
+  let inp = null;
+  if (value !== undefined) { inp = document.createElement('input'); inp.type = 'number'; inp.min = 1; inp.max = 20; inp.value = value; inp.setAttribute('aria-label', text); b.append(inp); }
+  const back = document.activeElement, close = () => { w.remove(); if (back && back.focus) back.focus(); if (done) setTimeout(done, 0); };
+  const btn = (n, fn, on) => { const x = document.createElement('button'); x.type = 'button'; x.className = 'mat-tab' + (on ? ' active' : ''); x.textContent = n; x.onclick = () => { const v = inp && inp.value; close(); if (fn) fn(v); }; row.append(x); return x; };
+  if (ok) btn('Отмена', null, false);
+  const main = btn(ok ? (okText || 'Да') : 'Понятно', ok, true);
+  w.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') close(); else if (e.key === 'Enter' && inp && e.target === inp) main.click(); };
+  b.append(row); w.append(b); document.body.append(w); (inp || main).focus();
+}
+window.alert = t => askBox(String(t));
+
 
 const MILLING = [["plain", "Гладкий", "", 1], ["narrow", "Узкая рамка 20 мм", "M9 9H51V71H9Z M13 13H47V67H13Z", 1], ["shaker", "Шейкер 70 мм", "M8 8H52V72H8Z M20 20H40V60H20Z", 1], ["classic", "Классика 70 мм", "M8 8H52V72H8Z M15 15H45V65H15Z M21 21H39V59H21Z", 1], ["double", "Двойная рамка", "M8 8H52V72H8Z M14 14H46V66H14Z M21 21H39V59H21Z", 1], ["arch", "Арочная рамка", "M8 72V8H52V72Z M18 66V32Q30 12 42 32V66Z", 1], ["framedflutes", "Рамка и рифление", "M8 8H52V72H8Z M16 16H44V64H16Z M20 18V62 M24 18V62 M28 18V62 M32 18V62 M36 18V62 M40 18V62", 0], ["flutes", "Рифление вертикальное", "M10 8V72 M15 8V72 M20 8V72 M25 8V72 M30 8V72 M35 8V72 M40 8V72 M45 8V72 M50 8V72", 0], ["wave", "Волна", "M12 8q6 8 0 16t0 16t0 16t0 16 M24 8q6 8 0 16t0 16t0 16t0 16 M36 8q6 8 0 16t0 16t0 16t0 16 M48 8q6 8 0 16t0 16t0 16t0 16", 0], ["hlines", "Горизонтальные канавки", "M8 14H52 M8 23H52 M8 32H52 M8 41H52 M8 50H52 M8 59H52 M8 68H52", 1]];
 const WOODS = ['Бук', 'Ясень', 'Дуб'];
@@ -434,13 +449,13 @@ let mdfBrand = 'egger';
 function mdfApply(d, el) {
   clearActive(el);
   document.getElementById('front-name').textContent = d.name;
-  doorMat.roughness = 0.4;
-  if (!d.file) { setSurface(doorMat, d.color || '#ffffff'); return; }
-  loadDecorTexture(d, (tex) => setSurface(doorMat, 0xffffff, tex));
+  doorMat.roughness = finishRough(d, 0.4);
+  surfaceDecor(doorMat, d);
 }
 function mdfBuild() {
   const box = document.getElementById('front-palette');
-  box.innerHTML = '';
+  box.innerHTML = ''; box.classList.add('decor-grid');
+  box.parentElement.querySelectorAll('.decor-filter').forEach(x => x.remove());
   const tabs = document.createElement('div');
   tabs.className = 'mat-tabs';
   tabs.style.cssText = 'grid-column:1/-1;';
@@ -462,11 +477,13 @@ function mdfBuild() {
   }
   if (!list.length) {
     const h = document.createElement('div');
-    h.style.cssText = 'grid-column:1/-1;font-size:12px;color:#5b5e66;line-height:1.4;';
+    h.style.cssText = 'grid-column:1/-1;font-size:12px;color:var(--ink2);line-height:1.4;';
     h.textContent = 'Декоры ещё не добавлены. Цена в смете уже считается по выбранному бренду.';
     box.appendChild(h);
   }
-  list.forEach(d => addSwatch(box, d, mdfApply));
+  const cur = projSurf.door.decor ? nfc(projSurf.door.decor.file) : '';
+  list.forEach(d => addSwatch(box, d, mdfApply, !!cur && nfc(d.file) === cur));
+  if (list.length > 14) decorFilter(box, box);
   document.getElementById('front-name').textContent = '';
 }
 (function addPanelTab() {
@@ -518,7 +535,7 @@ const projSurf = { door: { color: 0xc49a62, decor: null }, body: { color: 0xf1f2
   if (typeof origSet !== 'function' || typeof origLoad !== 'function') return;
   window.loadDecorTexture = function (d, done) {
     return origLoad(d, function (tex) {
-      try { tex.__decor = { name: d.name, file: d.file, scaleMm: d.scaleMm, color: d.color }; } catch (e) {}
+      if (tex) try { tex.__decor = { name: d.name, file: d.file, scaleMm: d.scaleMm, color: d.color }; } catch (e) {}
       done(tex);
     });
   };
@@ -535,18 +552,20 @@ const projSurf = { door: { color: 0xc49a62, decor: null }, body: { color: 0xf1f2
 
 function projGather(name) {
   return {
-    app: 'kitchen', v: 4, name: name,
+    app: 'kitchen', v: 5, name: name,
     windows: (typeof WINDOWS !== 'undefined') ? WINDOWS.map(w => Object.assign({}, w)) : [],
     room: { w: wallLength, d: roomDepth, h: roomHeight },
     hardware: { hinge: currentHinge, drawer: currentDrawer, handle: currentHandle },
-    front: { wood: solidWood, solidModel, boraModel: boraFront.model, boraInsert: boraFront.insert, milling: millingId, type: projFrontType, brand: mdfBrand, rough: doorMat.roughness },
+    front: { wood: solidWood, solidModel, boraModel: boraFront.model, boraInsert: boraFront.insert, milling: millingId, type: projFrontType, brand: mdfBrand, rough: doorMat.roughness, bodyRough: bodyMat.roughness, name: document.getElementById('front-name').textContent, bora: boraFront.model ? Object.assign({}, boraSpec) : null },
+    look: { wall: wallHex, floor: floorKey },
     surf: JSON.parse(JSON.stringify(projSurf)),
     handleMat: { color: handleMat.color.getHex(), roughness: handleMat.roughness, metalness: handleMat.metalness },
-    ct: { on: CT.on, type: CT.type, thick: CT.thick, decor: CT.decor, overhang: CT.overhang, splash: CT.splash, texScale: CT.texScale },
+    ct: { on: CT.on, type: CT.type, thick: CT.thick, decor: CT.decor, decorName: ctCurrentDecor().n, overhang: CT.overhang, splash: CT.splash, texScale: CT.texScale },
     modules: modules.map(g => { const o = {}; PROJ_KEYS.forEach(k => { if (g.userData[k] !== undefined) o[k] = g.userData[k]; }); return o; })
   };
 }
 
+const CT_LEGACY = ["1000 ДИЖОН", "1000 ДИЖОН", "1012 Амьен", "1012 Амьен", "1111 Аваллон", "1111 Аваллон", "1220 Клермон", "1220 Клермон", "5751 Калакатта Бессон", "5751 Калакатта Бессон", "5752 Калакатта Креспен", "5752 Калакатта Креспен", "5753 Калакатта Аверон", "5753 Калакатта Аверон", "5754 Калакатта Вивье", "5754 Калакатта Вивье", "7000 Калакатта Эно", "7000 Калакатта Эно", "7030 Калакатта Шенонсо", "7030 Калакатта Шенонсо", "7070 Калакатта Версаль", "7070 Калакатта Версаль", "7080 Калакатта Пьерфон", "7080 Калакатта Пьерфон", "7100 Статуарио Лиль", "7100 Статуарио Лиль", "7200 Аквитания Бланка", "7200 Аквитания Бланка", "7400 Калакатта Дофине А", "7400 Калакатта Дофине А", "7400 Калакатта Дофине В", "7470 Калакатта Берн", "7470 Калакатта Берн", "7500 Калакатта Аррас", "7500 Калакатта Аррас", "7550 Калакатта Канны Голд", "7560 Калакатта Альби", "7560 Калакатта Альби", "7570 Калакатта Таланс", "7570 Калакатта Таланс", "7630 Калакатта Венсен", "7630 Калакатта Венсен", "7670 Калакатта Кассель", "7670 Калакатта Кассель", "7700 Калакатта Марсель", "7700 Калакатта Марсель", "7888 Калакатта Динан", "7888 Калакатта Динан", "7970 Калакатта Труа", "7970 Калакатта Труа", "7980 Ницца Бланк", "7980 Ницца Бланк", "7985 Ницца Ноир", "7985 Ницца Ноир", "8011 Нант", "8011 Нант", "8033 Каркассон", "8033 Каркассон", "8044 Эври", "8044 Эври", "8059 Лаваль", "8059 Лаваль", "8100 Мулен", "8100 Мулен", "8800 Кассис", "8800 Кассис", "8810 Ренн Тэмпл", "8810 Ренн Тэмпл", "8811 Резе", "8811 Резе", "9005 Бурбонне", "9005 Бурбонне", "9006 Лимузен", "9006 Лимузен", "9010 Корсика", "9010 Корсика", "9023 Лотарингия", "9023 Лотарингия", "9050 Грис Фонсе", "9050 Грис Фонсе", "9133 Авиньон Грис", "9133 Авиньон Грис", "9172 Блаве", "9172 Блаве", "9173 Вилен", "9173 Вилен", "9212 Сен-Тропе", "9212 Сен-Тропе", "9510 Ванилла Анси", "9510 Ванилла Анси", "9603 Сен-Мало", "9603 Сен-Мало"];
 function projClear() {
   millingSet('plain');
   solidRestore(null);
@@ -584,15 +603,23 @@ function projApply(p) {
     const tab = [...document.querySelectorAll('.mat-tab')].find(t => (t.getAttribute('onclick') || '').indexOf("'" + p.front.type + "'") >= 0);
     if (tab) window.setMaterialType(tab, p.front.type);
     if (typeof p.front.rough === 'number') doorMat.roughness = p.front.rough;
+    if (typeof p.front.bodyRough === 'number') bodyMat.roughness = p.front.bodyRough;
+    if (p.front.name) document.getElementById('front-name').textContent = p.front.name;
+    boraSet(p.front.boraModel, p.front.boraInsert, false);
+    if (p.front.bora) Object.assign(boraSpec, p.front.bora);
+    else if (boraFront.model) Object.assign(boraSpec, { model: boraFront.model, insert: boraFront.insert, mat: WOODS.includes(p.front.wood) ? p.front.wood : boraSpec.mat, patina: 'Без патины' });
+    setPatina(boraFront.model ? boraSpec.patina : '');
   }
   if (p.surf) {
     [['door', doorMat], ['body', bodyMat], ['hdf', hdfMat]].forEach(([k, mat]) => {
       const st = p.surf[k];
       if (!st) return;
-      if (st.decor && st.decor.file) loadDecorTexture(st.decor, (tex) => setSurface(mat, 0xffffff, tex));
-      else setSurface(mat, st.color);
+      if (st.decor && st.decor.file) surfaceDecor(mat, st.decor, st.color);
+      else surfaceColor(mat, st.color);
     });
   }
+  if (p.look) { paintWall(p.look.wall); if (p.look.floor) setFloor(p.look.floor); }
+  setTimeout(() => { ldspBuild(); }, 0);
   p.modules.forEach(u => {
     const g = new THREE.Group();
     Object.assign(g.userData, u);
@@ -603,11 +630,14 @@ function projApply(p) {
   });
   if (p.ct) {
     Object.assign(CT, p.ct);
+    // раньше декор хранился номером в списке, где каждый кварц был дважды; переводим в название
+    const own = CT_TYPES[CT.type].decors.length, want = p.ct.decorName || (CT.type === 'quartz' && p.ct.decor >= own ? CT_LEGACY[p.ct.decor - own] : '');
+    if (want) { const i = ctDecorList().findIndex(d => d.n === want); CT.decor = i >= 0 ? i : 0; }
     const set = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
     const txt = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
     set('ct-ov', CT.overhang); txt('ct-ov-val', CT.overhang);
     set('ct-ts', CT.texScale); txt('ct-ts-val', CT.texScale);
-    try { ctApplyLook(); } catch (e) {}
+    try { ctApplyLook(); if (p.ct.decorName && p.ct.texScale) { CT.texScale = p.ct.texScale; set('ct-ts', CT.texScale); txt('ct-ts-val', CT.texScale); if (ctMat.map) ctSetRepeat(ctMat.map); } } catch (e) {}
     ctRenderUI();
   }
 }
@@ -617,10 +647,10 @@ function projList() { try { return JSON.parse(localStorage.getItem(PROJ_STORE) |
 function projPut(all) { localStorage.setItem(PROJ_STORE, JSON.stringify(all)); }
 function projAutoGet() { try { return JSON.parse(localStorage.getItem(PROJ_AUTO) || 'null'); } catch (e) { return null; } }
 
-let projLastAuto = '';
+let projLastAuto = '', projAutoHold = true;  // пока не решено, восстанавливать ли прошлую работу, автосохранение не пишем
 setInterval(() => {
   try {
-    if (!modules.length) return;
+    if (!modules.length || projAutoHold) return;
     const str = JSON.stringify(projGather('Автосохранение'));
     if (str === projLastAuto) return;
     projLastAuto = str;
@@ -676,10 +706,12 @@ function projRender() {
   row.appendChild(projMkBtn('Сохранить в браузере', () => {
     const name = (projName || 'Кухня').trim() || 'Кухня';
     const all = projList();
-    if (all[name] && !confirm('Проект «' + name + '» уже есть. Заменить?')) return;
-    const p = projGather(name); p.saved = new Date().toISOString();
-    try { all[name] = p; projPut(all); projRender(); projMsg('Сохранено: ' + name); }
-    catch (e) { projMsg('Не удалось сохранить: ' + e.message); }
+    const put = () => {
+      const p = projGather(name); p.saved = new Date().toISOString();
+      try { all[name] = p; projPut(all); projRender(); projMsg('Сохранено: ' + name); }
+      catch (e) { projMsg('Не удалось сохранить: ' + e.message); }
+    };
+    if (all[name]) askBox('Проект «' + name + '» уже есть. Заменить?', put, 'Заменить'); else put();
   }, true));
   row.appendChild(projMkBtn('Скачать файл', () => {
     const name = (projName || 'Кухня').trim() || 'Кухня';
@@ -730,19 +762,18 @@ function projRender() {
     t.textContent = en.label + ' · ' + en.p.modules.length + ' мод. · ' + projFmtDate(en.p.saved);
     r.appendChild(t);
     r.appendChild(projMkBtn('Открыть', () => {
-      if (modules.length && !confirm('Текущий проект будет заменён. Открыть?')) return;
-      try { projApply(en.p); if (en.key) projName = en.key; projClose(); } catch (e) { projMsg('Не удалось открыть: ' + e.message); }
+      const open = () => { try { projApply(en.p); if (en.key) projName = en.key; projClose(); } catch (e) { projMsg('Не удалось открыть: ' + e.message); } };
+      if (modules.length) askBox('Текущий проект будет заменён. Открыть?', open, 'Открыть'); else open();
     }, true));
     if (en.key) r.appendChild(projMkBtn('Удалить', () => {
-      if (!confirm('Удалить проект «' + en.key + '»?')) return;
-      const a2 = projList(); delete a2[en.key]; projPut(a2); projRender();
+      askBox('Удалить проект «' + en.key + '»?', () => { const a2 = projList(); delete a2[en.key]; projPut(a2); projRender(); }, 'Удалить');
     }));
     body.appendChild(r);
   });
 
   const nb = projMkBtn('Новый проект (очистить сцену)', () => {
-    if (modules.length && !confirm('Убрать все модули со сцены? Несохранённое пропадёт.')) return;
-    projClear(); projName = 'Кухня'; projClose();
+    const wipe = () => { projClear(); projName = 'Кухня'; projClose(); };
+    if (modules.length) askBox('Убрать все модули со сцены? Несохранённое пропадёт.', wipe, 'Убрать'); else wipe();
   });
   nb.style.marginTop = '12px';
   body.appendChild(nb);
@@ -759,6 +790,8 @@ document.getElementById('proj-close').onclick = projClose;
   if (typeof origMat === 'function') {
     window.setMaterialType = function (tab, type) {
       projFrontType = type;
+      document.getElementById('front-palette').parentElement.querySelectorAll('.decor-filter').forEach(x => x.remove());
+      if (type !== 'Дерево' && boraFront.model) boraSet('', boraFront.insert, false);
       millingSync();
       try { rebuildAll(); } catch (e) {}
       costFrontType = (type === 'МДФ Панели') ? 'front_panel_' + mdfBrand : (MAP[type] || 'front_film');
@@ -890,7 +923,10 @@ setInterval(() => {
 
 function duplicateSelected() {
   if (!selectedModule) { alert('Сначала выберите модуль, который нужно скопировать.'); return; }
-  let n = parseInt(prompt('Сколько копий добавить рядом?', '1'), 10);
+  askBox('Сколько копий добавить рядом?', v => duplicateN(parseInt(v, 10)), 'Добавить', '1');
+}
+function duplicateN(n) {
+  if (!selectedModule) return;
   if (!(n >= 1)) return;
   n = Math.min(n, 20);
   let src = selectedModule.userData, g = null;
@@ -943,11 +979,15 @@ function kitchenCheck() {
   if (modules.some(m => m.userData.type === 'dishwasher') && list.some(u => layerOf(u) === 'floor' && !isTall(u.type) && (u.Legs_H || 0) + u.H !== 880)) out.push('С посудомойкой нижняя база должна быть 880 мм без столешницы (ножки 100 + короб 780).');
   return out.slice(0, 12);
 }
+let exportForce = false;
 const _exportOrig = exportFullKitchenToBazis;
 exportFullKitchenToBazis = function () {
   let probs = [];
   try { probs = kitchenCheck(); } catch (e) {}
-  if (probs.length && !confirm('Перед экспортом найдены замечания:\n\n- ' + probs.join('\n- ') + '\n\nВсё равно экспортировать?')) return;
+  if (probs.length && !exportForce) {
+    askBox('Перед экспортом найдены замечания:\n\n- ' + probs.join('\n- ') + '\n\nВсё равно экспортировать?', () => { exportForce = true; try { exportFullKitchenToBazis(); } finally { exportForce = false; } }, 'Экспортировать');
+    return;
+  }
   return _exportOrig.apply(this, arguments);
 };
 
@@ -992,10 +1032,11 @@ function reportOpen() {
 }
 
 setTimeout(() => {
-  try {
-    const a = projAutoGet();
-    if (a && a.modules && a.modules.length && !modules.length && confirm('Найден автосохранённый проект (' + projFmtDate(a.saved) + ', модулей: ' + a.modules.length + '). Восстановить?')) { projApply(a); UH.last = null; }
-  } catch (e) {}
+  const a = projAutoGet(), go = () => { projAutoHold = false; };
+  // при запуске на сцене уже стоит один шкаф-образец, поэтому сравниваем с ним, а не с пустой сценой
+  const own = a && a.modules && a.modules.length && (a.modules.length > 1 || JSON.stringify(a.modules) !== JSON.stringify(projGather('').modules));
+  if (!own || modules.length > 1) { go(); return; }
+  askBox('Найден автосохранённый проект (' + projFmtDate(a.saved) + ', модулей: ' + a.modules.length + '). Восстановить?', () => { projApply(a); UH.last = null; }, 'Восстановить', undefined, go);
 }, 900);
 
 // ================= v8.19: раскрой по листам, проверка экспорта, свет, ракурсы, самотесты =================
@@ -1342,6 +1383,7 @@ function boraSet(model, insert, redraw = true) {
   const active = b.dataset.boraModel === boraFront.model || b.dataset.boraInsert === boraFront.insert;
   b.classList.toggle('active',active); b.setAttribute('aria-pressed',String(active));
  });
+ if (!boraFront.model) setPatina('');
  const group=document.getElementById('bora-insert'); if(group) group.hidden=!(boraFront.model && BORA_MODELS[boraFront.model].ins);
  millingSync(); if(redraw) rebuildAll();
 }
@@ -1373,7 +1415,7 @@ mdfDetails.innerHTML = '<summary>Фрезеровки МДФ</summary><div class
 document.getElementById('right-panel').append(mdfDetails);
 for (const [id,label,path,film] of MILLING) {
  const b = document.createElement('button'); b.type='button'; b.className='mat-tab milling-card'; b.dataset.milling=id; b.dataset.film=film;
- b.innerHTML=`<svg viewBox="0 0 60 80" aria-hidden="true"><rect x="5" y="4" width="50" height="72" rx="4"/><path d="${path}"/></svg>`;
+ b.innerHTML='<canvas width="150" height="210" data-mill="'+id+'" aria-hidden="true"></canvas>';
  b.append(label); b.onclick=()=>millingSet(id, true); mdfDetails.querySelector('#milling-grid').append(b);
 }
 millingSet(millingId);
@@ -1433,8 +1475,8 @@ function boraRender() {
  const m = BORA_MODELS[boraSpec.model];
  let [s, g] = bmSection(1, 'Модель');
  g.classList.add('bm-models');
- Object.keys(BORA_MODELS).forEach(id => g.append(bmChip(BORA_MODELS[id].n, id === boraSpec.model, () => { boraSpec.model = id; if (!BORA_MODELS[id].ins) boraSpec.insert = 'panel'; boraRender(); }, boraIcon(id))));
- main.append(s);
+ Object.keys(BORA_MODELS).forEach(id => g.append(bmChip(BORA_MODELS[id].n, id === boraSpec.model, () => { boraSpec.model = id; if (!BORA_MODELS[id].ins) boraSpec.insert = 'panel'; boraRender(); }, '<canvas width="150" height="210" data-model="' + id + '" aria-hidden="true"></canvas>')));
+ main.append(s); boraIcons();
  if (m.ins) { [s, g] = bmSection(2, 'Филёнка и переплёт'); BORA_INS.forEach(([id, n]) => g.append(bmChip(n, boraSpec.insert === id, () => { boraSpec.insert = id; boraRender(); }))); main.append(s); }
  [s, g] = bmSection(m.ins ? 3 : 2, 'Материал', 'Цена за м² зависит от материала и от того, будет ли покраска.');
  mats.forEach(n => { const v = prices && prices[n], p = v && v[boraSpec.paint === 'none' ? 1 : 0]; g.append(bmChip(n + (p ? ' · ' + p.toLocaleString('ru-RU') + ' ₽/м²' : (prices ? ' · нет цены' : ' · цена не внесена')), boraSpec.mat === n, () => { boraSpec.mat = n; boraRender(); })); });
@@ -1460,15 +1502,27 @@ function bmMark() { document.querySelectorAll('#bm-main .bm-chip').forEach(b => 
 function boraSide() {
  const side = document.getElementById('bm-side'), p = boraPrice(), m = BORA_MODELS[boraSpec.model];
  const insName = (BORA_INS.find(x => x[0] === boraSpec.insert) || [])[1], color = boraSpec.paint === 'enamel' ? (boraSpec.ral === 'custom' ? 'свой оттенок' : 'RAL ' + boraSpec.ral) : boraSpec.paint === 'stain' ? boraSpec.stain : 'без покраски';
- side.innerHTML = `<div class="bm-swatch" style="background:${boraColorHex()}">${boraIcon(boraSpec.model)}</div><h3>${m.n}</h3><dl><dt>Исполнение</dt><dd>${m.ins ? insName : 'по модели'}</dd><dt>Материал</dt><dd>${boraSpec.mat}</dd><dt>Цвет</dt><dd>${color}</dd><dt>Патина</dt><dd>${boraSpec.patina}</dd><dt>Лак</dt><dd>${boraSpec.lacq}</dd><dt>Цена</dt><dd>${p ? p.toLocaleString('ru-RU') + ' ₽/м²' : 'не внесена в таблицу'}</dd></dl><button type="button" class="btn-glass on" id="bm-apply">Применить к кухне</button>`;
+ side.innerHTML = `<div class="bm-swatch"><canvas width="340" height="500" role="img" aria-label="Вид фасада"></canvas></div><h3>${m.n}</h3><dl><dt>Исполнение</dt><dd>${m.ins ? insName : 'по модели'}</dd><dt>Материал</dt><dd>${boraSpec.mat}</dd><dt>Цвет</dt><dd>${color}</dd><dt>Патина</dt><dd>${boraSpec.patina}</dd><dt>Лак</dt><dd>${boraSpec.lacq}</dd><dt>Цена</dt><dd>${p ? p.toLocaleString('ru-RU') + ' ₽/м²' : 'не внесена в таблицу'}</dd></dl><button type="button" class="btn-glass on" id="bm-apply">Применить к кухне</button>`;
  side.querySelector('#bm-apply').onclick = boraApply;
+ boraPreview(side.querySelector('canvas'));
+}
+function boraWoodMap() { return boraSpec.paint !== 'enamel' && WOOD_MAPS[boraSpec.mat] ? woodDecor(boraSpec.mat) : null; }
+function boraRough() { return (BORA_LACQ.find(x => x[0] === boraSpec.lacq) || BORA_LACQ[0])[1]; }
+function boraTitle() {
+ const c = boraSpec.paint === 'enamel' ? (boraSpec.ral === 'custom' ? 'эмаль, свой оттенок ' + boraSpec.hex : 'эмаль RAL ' + boraSpec.ral) : boraSpec.paint === 'stain' ? 'морилка ' + boraSpec.stain : 'без покраски';
+ return 'Массив БОРА · ' + BORA_MODELS[boraSpec.model].n + ', ' + boraSpec.mat + ', ' + c + (boraSpec.patina !== 'Без патины' ? ', патина ' + boraSpec.patina.toLowerCase() : '');
 }
 function boraApply() {
  boraSet(boraSpec.model, BORA_MODELS[boraSpec.model].ins ? boraSpec.insert : 'panel', false);
- solidRestore({ wood: ['Бук', 'Ясень', 'Дуб'].includes(boraSpec.mat) ? boraSpec.mat : '', solidModel: '' });
- setSurface(doorMat, boraColorHex()); doorMat.roughness = (BORA_LACQ.find(x => x[0] === boraSpec.lacq) || BORA_LACQ[0])[1];
- const fn = document.getElementById('front-name'); if (fn) fn.textContent = 'Массив БОРА · ' + BORA_MODELS[boraSpec.model].n;
- projFrontType = 'Дерево'; millingSync(); rebuildAll(); boraClose();
+ solidRestore({ wood: WOODS.includes(boraSpec.mat) ? boraSpec.mat : '', solidModel: '' });
+ const tab = [...document.querySelectorAll('.mat-tab')].find(t => (t.getAttribute('onclick') || '').indexOf("'Дерево'") >= 0);
+ if (tab) window.setMaterialType(tab, 'Дерево');
+ setPatina(boraSpec.patina);
+ const w = boraWoodMap(), hex = boraColorHex();
+ if (w) surfaceDecor(doorMat, w, parseInt(hex.slice(1), 16)); else surfaceColor(doorMat, hex);
+ doorMat.roughness = boraRough();
+ const fn = document.getElementById('front-name'); if (fn) fn.textContent = boraTitle();
+ millingSync(); rebuildAll(); boraClose();
 }
 function boraOpen() { boraRender(); boraModal.hidden = false; document.body.style.overflow = 'hidden'; boraModal.querySelector('.bm-x').focus(); }
 function boraClose() { boraModal.hidden = true; document.body.style.overflow = ''; finMark(); }
@@ -1507,7 +1561,7 @@ function finShow(key) {
     d.style.display = on ? '' : 'none'; if (on) d.open = true;
   });
   const h2 = panel.querySelector('.right-head h2'); if (h2) h2.textContent = cfg[0];
-  toggleRight(true); finMark();
+  toggleRight(true); finMark(); if (key === 'mdf') millIcons();
 }
 toggleRight = function (show) {
   document.getElementById('right-panel').style.display = show ? 'flex' : 'none';

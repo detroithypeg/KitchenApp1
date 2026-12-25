@@ -434,19 +434,16 @@ const RAL_GROUPS = [
 
 function buildRalPalette() {
   const box = $('front-palette');
-  box.innerHTML = '';
+  box.innerHTML = ''; box.classList.add('decor-grid');
   RAL_GROUPS.forEach(g => {
     const h = document.createElement('div');
     h.textContent = g.name;
-    h.style.cssText = 'grid-column:1/-1;font-size:12px;font-weight:700;color:#5b5e66;text-transform:uppercase;margin-top:6px;';
+    h.style.cssText = 'grid-column:1/-1;font-size:12px;font-weight:700;color:var(--ink2);text-transform:uppercase;margin-top:6px;';
     box.appendChild(h);
     g.items.forEach(([code, name, hex]) => {
-      const c = document.createElement('div');
-      c.className = 'color-circle';
-      c.style.background = hex;
-      c.title = 'RAL ' + code + ' — ' + name;
-      c.onclick = () => setFrontColor(parseInt(hex.slice(1), 16), c);
-      box.appendChild(c);
+      const full = 'RAL ' + code + ' — ' + name;
+      const c = addSwatch(box, { name: full, label: code + ' ' + name, color: hex, kind: 'solid' }, (d, el) => { clearActive(el); surfaceColor(doorMat, hex); $('front-name').textContent = full; });
+      c.dataset.tint = hex.toLowerCase();
     });
   });
 }
@@ -455,10 +452,31 @@ function setMaterialType(tab, type) {
   tab.parentElement.querySelectorAll('.mat-tab').forEach(t => t.classList.remove('active'));
   tab.classList.add('active');
   doorMat.roughness = { 'МДФ Эмаль': 0.35, 'МДФ Пленка': 0.45, 'Дерево': 0.6 }[type] || 0.5;
-  if (type === 'МДФ Эмаль') buildRalPalette(); else $('front-palette').innerHTML = FRONT_DEFAULT_HTML;
+  if (type === 'МДФ Эмаль') buildRalPalette(); else if (type === 'Дерево') buildWoodPalette(); else buildFilmPalette();
   $('front-name').textContent = '';
 }
-function setFrontColor(hex, el) { clearActive(el); setSurface(doorMat, hex); $('front-name').textContent = el.title || ''; }
+const FILM_COLORS = [['Дуб Натуральный', '#c49a62', 'Дуб'], ['Белый Матовый', '#fcfcfc'], ['Графит Soft', '#2f3640'], ['Кашемир', '#dcdde1'], ['Тёмный Орех', '#4b382a', 'Дуб'], ['Синий Глубокий', '#192a56'], ['Антрацит Серый', '#57606f'], ['Оливковый', '#556b2f']];
+function tintTile(box, name, hex, wood) {
+  const w = wood && woodDecor(wood), d = { name, color: hex, kind: w ? 'wood' : 'solid' };
+  if (w) Object.assign(d, { url: thumbUrl(w), tint: hex });
+  const el = addSwatch(box, d, (x, el) => {
+    clearActive(el); $('front-name').textContent = name;
+    if (w) surfaceDecor(doorMat, w, parseInt(hex.slice(1), 16)); else surfaceColor(doorMat, hex);
+  });
+  el.dataset.tint = hex.toLowerCase();
+  return el;
+}
+function buildFilmPalette() { const b = $('front-palette'); b.innerHTML = ''; b.classList.add('decor-grid'); FILM_COLORS.forEach(c => tintTile(b, c[0], c[1], c[2])); }
+let woodPick = 'Дуб';
+function buildWoodPalette() {
+  const b = $('front-palette'); b.innerHTML = ''; b.classList.add('decor-grid');
+  const open = document.createElement('button'); open.type = 'button'; open.className = 'mat-tab active wood-open'; open.textContent = 'Подобрать фасад из массива'; open.onclick = () => boraOpen(); b.append(open);
+  const t = document.createElement('div'); t.className = 'mat-tabs three'; t.style.gridColumn = '1/-1';
+  Object.keys(WOOD_MAPS).forEach(w => { const x = document.createElement('button'); x.type = 'button'; x.className = 'mat-tab' + (w === woodPick ? ' active' : ''); x.textContent = w; x.onclick = () => { woodPick = w; buildWoodPalette(); }; t.append(x); });
+  b.append(t);
+  BORA_STAINS.forEach(s => tintTile(b, s[0], s[1], woodPick));
+}
+function setFrontColor(hex, el) { clearActive(el); surfaceColor(doorMat, hex); $('front-name').textContent = el.title || ''; }
 function setBodyColor(hex, el) { clearActive(el); setSurface(bodyMat, hex); }
 function setHandleColor(hex, roughness, metalness, el) {
   clearActive(el);
@@ -487,61 +505,124 @@ function setLdspTarget(t, el) {
   el.classList.add('active');
   ldspTarget = t;
 }
-const texCache = {};
-function decorBase(d) { return d.file.replace(/\.[^./\\]+$/, '') + '.jpg'; }
-function loadDecorTexture(d, done) {
+// ---- библиотека декоров: лёгкие текстуры в настоящем размере (textures/lib, готовит make_textures.py) ----
+const texCache = {}, nfc = (s) => String(s || '').normalize('NFC');
+const WOOD_MAPS = { 'Дуб': 'oak', 'Ясень': 'ash', 'Бук': 'beech' };
+const woodDecor = (wood) => ({ name: wood, file: 'wood/' + WOOD_MAPS[wood], kind: 'wood', tex: 'wood-' + WOOD_MAPS[wood], w: 1170, h: 2520, gain: 255 / 210, color: '#c49a62' });
+const DECOR_INDEX = {};
+[typeof LAMARTY_DECORS !== 'undefined' ? LAMARTY_DECORS : [], typeof LDSP_DECORS !== 'undefined' ? LDSP_DECORS : [], typeof MDF_AGT !== 'undefined' ? MDF_AGT : [], Object.keys(WOOD_MAPS).map(woodDecor)]
+  .forEach(l => l.forEach(d => { DECOR_INDEX[nfc(d.file)] = d; }));
+function decorMeta(d) { return DECOR_INDEX[nfc(d.file)] || d; }
+function thumbUrl(d) { return d.tex ? 'textures/lib/t/' + d.tex + '.webp' : ''; }
+function loadDecorTexture(d0, done) {
+  const d = decorMeta(d0), key = d.tex || nfc(d.file);
   const apply = (tex) => {
-    const k = 1000 / (d.scaleMm || 1000);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(k, k);
-    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const w = d.w || d.scaleMm || 1000, h = d.h || w * (tex.image ? tex.image.height / tex.image.width : 1);
+    tex.wrapS = tex.wrapT = d.mirror ? THREE.MirroredRepeatWrapping : THREE.RepeatWrapping;
+    tex.repeat.set(1000 / w, 1000 / h);
+    tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    tex.__gain = d.gain || 1;
     done(tex);
   };
-  if (texCache[d.file]) { apply(texCache[d.file]); return; }
-  const loader = new THREE.TextureLoader();
-  loader.load('textures/ldsp_1k/' + encodeURI(decorBase(d)), (tex) => { texCache[d.file] = tex; apply(tex); }, undefined, () => {
-    loader.load('textures/ldsp/' + encodeURI(d.file), (tex) => { texCache[d.file] = tex; apply(tex); });
+  if (d.kind === 'solid' && !d.tex) { done(null); return; }
+  if (texCache[key]) { apply(texCache[key]); return; }
+  // декор, для которого ещё не запускали make_textures.py, берём из исходной папки
+  const url = d.tex ? 'textures/lib/' + d.tex + '.webp' : 'textures/ldsp/' + encodeURI(d.file);
+  new THREE.TextureLoader().load(url, (tex) => { texCache[key] = tex; apply(tex); }, undefined, () => done(null));
+}
+// декор на материал; tint — цвет морилки для карт массива. Побеждает последний выбор, даже если картинка пришла позже.
+const surfTicket = new Map();
+function surfaceDecor(mat, d0, tint) {
+  const d = decorMeta(d0), id = (surfTicket.get(mat) || 0) + 1;
+  surfTicket.set(mat, id);
+  const flat = (d.kind === 'solid' && !d.tex) || !d.file;
+  if (flat) { setSurface(mat, d.color || '#ffffff'); return; }
+  loadDecorTexture(d, (tex) => {
+    if (surfTicket.get(mat) !== id) return;
+    setSurface(mat, tint !== undefined && d.gain ? tint : (tex ? 0xffffff : (d.color || '#cccccc')), tex);
   });
+}
+function surfaceColor(mat, color) { surfTicket.set(mat, (surfTicket.get(mat) || 0) + 1); setSurface(mat, color); }
+function finishRough(d, def) { const n = d.name + ' ' + (d.finish || ''); return /\bHG\b|глян/i.test(n) ? 0.07 : /\bST\b|матов|matt/i.test(n) ? 0.62 : /порист|поры|рустик|дуб/i.test(d.finish || '') ? 0.6 : def; }
+function decorCaption(d) {
+  return d.name + (d.finish ? ' · ' + d.finish : '') + (d.price ? ' · лист 16 мм ' + d.price.toLocaleString('ru-RU') + ' ₽' : '') + (d.old ? ' · выводится' : '');
 }
 function applyDecor(d, el) {
   clearActive(el);
-  $('decor-name').textContent = d.name;
+  $('decor-name').textContent = decorCaption(d);
   const mat = (ldspTarget === 'body') ? bodyMat : doorMat;
-  if (!d.file) { setSurface(mat, d.color || '#ffffff'); return; }
-  loadDecorTexture(d, (tex) => setSurface(mat, 0xffffff, tex));
+  mat.roughness = finishRough(d, 0.5);
+  surfaceDecor(mat, d);
 }
 function applyHdf(d, el) {
   clearActive(el);
   $('hdf-name').textContent = d.name;
-  if (!d.file) { setSurface(hdfMat, d.color || '#ffffff'); return; }
-  loadDecorTexture(d, (tex) => setSurface(hdfMat, 0xffffff, tex));
+  surfaceDecor(hdfMat, d);
 }
-function isHdfDecor(d) { return /^(ЛХДФ|ХДФ|ЛМДФ)/i.test(d.name || ''); }
-function addSwatch(grid, d, handler) {
-  const div = document.createElement('div');
-  div.className = 'color-circle';
-  div.title = d.name;
-  div.style.background = d.color || '#dddddd';
-  if (d.file) {
-    const showImg = (src) => { div.style.background = 'url("' + src + '") center/cover'; };
-    const im = new Image();
-    im.onload = () => showImg(im.src);
-    im.onerror = () => {
-      const im2 = new Image();
-      im2.onload = () => showImg(im2.src);
-      im2.src = 'textures/ldsp/' + encodeURI(d.file);
-    };
-    im.src = 'textures/ldsp_thumbs/' + encodeURI(decorBase(d));
+function isHdfDecor(d) { return /^(ЛХДФ|ХДФ|ЛМДФ)/i.test(nfc(d.name)); }
+function addSwatch(grid, d, handler, active) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'color-circle decor-tile' + (active ? ' active' : '');
+  b.title = d.name; b.dataset.file = nfc(d.file); b.dataset.kind = d.kind || 'solid'; b.dataset.q = nfc(d.name).toLowerCase();
+  const pic = document.createElement('span'); pic.className = 'dt-pic'; pic.style.background = d.color || '#dddddd';
+  if (d.tex || d.url) {
+    const im = document.createElement('img');
+    im.loading = 'lazy'; im.decoding = 'async'; im.alt = ''; im.src = d.url || thumbUrl(d); pic.append(im);
+    if (d.tint) { im.style.mixBlendMode = 'multiply'; pic.style.background = d.tint; }
   }
-  div.onclick = () => handler(d, div);
-  grid.appendChild(div);
+  const t = document.createElement('span'); t.className = 'dt-name'; t.textContent = d.label || d.name.replace(/^Lamarty /, '');
+  b.append(pic, t);
+  b.onclick = () => handler(d, b);
+  grid.appendChild(b);
+  return b;
+}
+// поиск и группы над сеткой декоров
+const DECOR_KINDS = [['', 'Все'], ['wood', 'Дерево'], ['solid', 'Однотонные'], ['stone', 'Камень, ткань']];
+function decorFilter(host, grid) {
+  const box = document.createElement('div'); box.className = 'decor-filter';
+  const inp = document.createElement('input'); inp.type = 'search'; inp.placeholder = 'Код или название'; inp.setAttribute('aria-label', 'Поиск декора');
+  const chips = document.createElement('div'); chips.className = 'decor-chips';
+  const empty = document.createElement('div'); empty.className = 'milling-note'; empty.textContent = 'Ничего не найдено'; empty.hidden = true;
+  let kind = '';
+  const draw = () => {
+    const q = nfc(inp.value).trim().toLowerCase(); let n = 0;
+    grid.querySelectorAll('.decor-tile').forEach(t => { const ok = (!kind || t.dataset.kind === kind) && (!q || t.dataset.q.includes(q)); t.hidden = !ok; if (ok) n++; });
+    empty.hidden = n > 0;
+  };
+  DECOR_KINDS.forEach(([k, n]) => {
+    if (k && !grid.querySelector('[data-kind="' + k + '"]')) return;
+    const c = document.createElement('button'); c.type = 'button'; c.className = 'mat-tab' + (k ? '' : ' active'); c.textContent = n;
+    c.onclick = () => { kind = k; chips.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === c)); draw(); };
+    chips.append(c);
+  });
+  inp.oninput = draw;
+  box.append(inp, chips, empty); host.before(box);
+  return box;
+}
+let ldspBrand = 'lamarty';
+function ldspBuild() {
+  const grid = $('ldsp-grid'); grid.innerHTML = ''; grid.classList.add('decor-grid');
+  const wrap = grid.parentElement;
+  wrap.querySelectorAll('.decor-filter,.ldsp-brands').forEach(x => x.remove());
+  const cur = (typeof projSurf !== 'undefined' && projSurf.body.decor) ? nfc(projSurf.body.decor.file) : '';
+  const egger = (typeof LDSP_DECORS !== 'undefined' ? LDSP_DECORS : []).filter(d => !isHdfDecor(d)), lam = typeof LAMARTY_DECORS !== 'undefined' ? LAMARTY_DECORS : [];
+  const tabs = document.createElement('div'); tabs.className = 'mat-tabs ldsp-brands';
+  [['lamarty', 'Lamarty', lam], ['egger', 'Egger и другие', egger]].forEach(([id, n, l]) => {
+    const t = document.createElement('button'); t.type = 'button'; t.className = 'mat-tab' + (ldspBrand === id ? ' active' : ''); t.textContent = n + ' · ' + l.length;
+    t.onclick = () => { ldspBrand = id; ldspBuild(); }; tabs.append(t);
+  });
+  wrap.insertBefore(tabs, wrap.firstChild);
+  (ldspBrand === 'lamarty' ? lam : egger).forEach(d => addSwatch(grid, d, applyDecor, !!cur && nfc(d.file) === cur));
+  wrap.insertBefore($('decor-name'), grid);
+  decorFilter(grid, grid);
 }
 (function buildLdspPalette() {
-  const grid = $('ldsp-grid'), hdfGrid = $('hdf-grid');
-  addSwatch(hdfGrid, { name: 'Белый (без текстуры)', color: '#f4f2ee' }, applyHdf);
-  addSwatch(hdfGrid, { name: 'Бежевый (без текстуры)', color: '#c9b79a' }, applyHdf);
-  if (typeof LDSP_DECORS === 'undefined') return;
-  LDSP_DECORS.forEach(d => { if (isHdfDecor(d)) addSwatch(hdfGrid, d, applyHdf); else addSwatch(grid, d, applyDecor); });
+  const hdfGrid = $('hdf-grid'); hdfGrid.classList.add('decor-grid');
+  addSwatch(hdfGrid, { name: 'Белый', color: '#f4f2ee' }, applyHdf);
+  addSwatch(hdfGrid, { name: 'Бежевый', color: '#c9b79a' }, applyHdf);
+  if (typeof LDSP_DECORS !== 'undefined') LDSP_DECORS.forEach(d => { if (isHdfDecor(d)) addSwatch(hdfGrid, d, applyHdf); });
+  ldspBuild();
 })();
 
 // ---- выбор, открывание, перетаскивание ----

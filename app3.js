@@ -5,7 +5,7 @@ const HOB = { w: 590, d: 520, cutW: 560, cutD: 490, front: 50 };
 
 const CT_TYPES = {
   post: {
-    name: 'Постформинг', thicks: [38, 28, 26], thick: 38, rough: 0.4,
+    name: 'Постформинг', thicks: [38, 28, 26], thick: 38, rough: 0.65,
     note: 'ДСП с облицовкой HPL, стандартная толщина 38 мм (бывает 28 и 26), глубина 600 мм, торец с радиусом.',
     decors: [
       { n: 'Белый', base: '#f3f3f1', pat: 'solid' }, { n: 'Светло-серый', base: '#c9c9c6', pat: 'solid' },
@@ -15,7 +15,7 @@ const CT_TYPES = {
     ]
   },
   compact: {
-    name: 'Компакт-плита', thicks: [12], thick: 12, rough: 0.5,
+    name: 'Компакт-плита', thicks: [12], thick: 12, rough: 0.65,
     note: 'Компакт-плита HPL 12 мм, тёмный сердечник виден на торце, глубина обычно 600 мм.',
     decors: [
       { n: 'Белый', base: '#f2f2f0', pat: 'solid' }, { n: 'Серый', base: '#8d8f91', pat: 'solid' },
@@ -25,7 +25,7 @@ const CT_TYPES = {
     ]
   },
   stone: {
-    name: 'Искусственный камень', thicks: [12, 20, 30, 40], thick: 30, rough: 0.3,
+    name: 'Искусственный камень', thicks: [12, 20, 30, 40], thick: 30, rough: 0.6,
     note: 'Акриловый камень: плита 12 мм; для 20, 30 и 40 мм видимая кромка набирается подклейкой полосы.',
     decors: [
       { n: 'Белый', base: '#f1efe9', pat: 'speckle', acc: '#dcd8cf' }, { n: 'Бежевый', base: '#d9cdb6', pat: 'speckle', acc: '#b8a98c' },
@@ -34,7 +34,7 @@ const CT_TYPES = {
     ]
   },
   quartz: {
-    name: 'Кварц', thicks: [12, 20, 30, 40], thick: 20, rough: 0.2,
+    name: 'Кварц', thicks: [12, 20, 30, 40], thick: 20, rough: 0.62,
     note: 'Кварцевый агломерат: слэбы 12, 20, 30 и 40 мм, кромка со снятой фаской.',
     decors: [
       { n: 'Белый кварц', base: '#eeeeec', pat: 'speckle', acc: '#cfcfcb' }, { n: 'Серый', base: '#9b9c9d', pat: 'speckle', acc: '#c7c8c9' },
@@ -46,7 +46,7 @@ const CT_TYPES = {
 
 const CT = { on: true, type: 'post', thick: 38, decor: 0, overhang: 20, splash: false, texScale: 800, custom: null, apronSame: true, apronColor: '#d8d8d4', apronH: 600, apronMode: 'upper' };
 const apronMat = new THREE.MeshStandardMaterial({ color: 0xd8d8d4, roughness: 0.45 });
-const ctMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+const ctMat = new THREE.MeshStandardMaterial({ envMapIntensity: 0.82, color: 0xffffff, roughness: 0.4 });
 const ctCoreMat = new THREE.MeshStandardMaterial({ color: 0x151617, roughness: 0.7 });
 const ctGroup = new THREE.Group();
 scene.add(ctGroup);
@@ -55,7 +55,7 @@ scene.add(ctGroup);
 function ctDecorList() {
   const T = CT_TYPES[CT.type];
   const files = (typeof CT_DECORS !== 'undefined') ? CT_DECORS.filter(d => d.type === CT.type) : [];
-  const list = T.decors.concat(files.map(d => ({ n: d.name, base: d.color || '#cccccc', pat: 'file', file: d.file, thumb: d.thumb || ('_thumbs/' + String(d.file).replace(/\.[^./\\]+$/, '') + '.jpg'), scaleMm: d.scaleMm })));
+  const list = T.decors.concat(files.map(d => ({ n: d.name, base: d.color || '#cccccc', pat: 'file', file: d.file, tex: d.tex, asp: d.w && d.h ? d.h / d.w : 0, scaleMm: d.w || d.scaleMm || 1000 })));
   if (CT.custom) list.push(CT.custom);
   return list;
 }
@@ -110,17 +110,16 @@ function ctMakeTexture(d) {
 
 // ---- применение внешнего вида ----
 let ctApplyId = 0;
-function ctThumbKey(d) { return 'ctThumb:' + d.file; }
-function ctSaveThumb(d, tex) {
-  try {
-    if (d.pat !== 'file' || localStorage.getItem(ctThumbKey(d)) || !tex.image) return;
-    const im = tex.image, w = im.width || im.naturalWidth, h = im.height || im.naturalHeight, s = Math.min(w, h);
-    const c = document.createElement('canvas'); c.width = c.height = 96;
-    c.getContext('2d').drawImage(im, (w - s) / 2, (h - s) / 2, s, s, 0, 0, 96, 96);
-    localStorage.setItem(ctThumbKey(d), c.toDataURL('image/jpeg', 0.7));
-  } catch (e) {}
+function ctSetRepeat(tex) { tex.repeat.set(1 / CT.texScale, 1 / (CT.texScale * (tex.__asp || 1))); }
+// плоские координаты в мм: рисунок идёт вдоль столешницы, переходит на торец и фартук без растяжения
+function ctUV(mesh, shift) {
+  const g = mesh.geometry, p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv, o = mesh.position, swap = ctCurrentDecor().pat === 'wood';
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) + o.x + (shift || 0), y = p.getY(i) + o.y, z = p.getZ(i) + o.z;
+    const a = Math.abs(n.getX(i)) > 0.6 ? z : x, b = Math.abs(n.getX(i)) > 0.6 ? y : (Math.abs(n.getY(i)) > 0.6 ? -z : y - z);
+    if (swap) uv.setXY(i, b, a); else uv.setXY(i, a, b);
+  }
 }
-function ctSetRepeat(tex) { tex.repeat.set(1 / CT.texScale, 1 / CT.texScale); }
 
 function ctApplyLook() {
   const d = ctCurrentDecor();
@@ -132,17 +131,25 @@ function ctApplyLook() {
     setSurface(ctMat, d.base);
   } else if (d.pat === 'file' || d.pat === 'custom') {
     setSurface(ctMat, d.base);
-    const url = (d.pat === 'custom') ? d.url : 'textures/countertops/' + encodeURI(d.file);
+    const url = (d.pat === 'custom') ? d.url : d.tex ? 'textures/lib/' + d.tex + '.webp' : 'textures/countertops/' + encodeURI(d.file);
     const useTex = (tex) => {
-      ctSaveThumb(d, tex);
       if (id !== ctApplyId) return;
-      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.wrapS = tex.wrapT = THREE.MirroredRepeatWrapping;
+      tex.__asp = d.asp || (tex.image ? tex.image.height / tex.image.width : 1);
       tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
       ctSetRepeat(tex);
       setSurface(ctMat, 0xffffff, tex);
     };
     if (ctTexCache[url]) useTex(ctTexCache[url]);
     else new THREE.TextureLoader().load(url, (tex) => { ctTexCache[url] = tex; useTex(tex); }, undefined, () => {});
+  } else if (d.pat === 'wood') {
+    setSurface(ctMat, d.base); CT.texScale = 1170;
+    const key = 'wood', use = (tex) => {
+      if (id !== ctApplyId) return;
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.__asp = 2520 / 1170; tex.__gain = 255 / 210; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      ctSetRepeat(tex); setSurface(ctMat, d.base, tex);
+    };
+    if (ctTexCache[key]) use(ctTexCache[key]); else new THREE.TextureLoader().load('textures/lib/wood-oak.webp', (tex) => { ctTexCache[key] = tex; use(tex); });
   } else {
     const tex = ctMakeTexture(d);
     ctSetRepeat(tex);
@@ -243,6 +250,7 @@ function ctSlab(depthP, x0, x1, zOff, t) {
   return mesh;
 }
 
+const ctHobMat = new THREE.MeshStandardMaterial({ color: 0x0d0e10, roughness: 0.6 }), ctZoneMat = new THREE.MeshStandardMaterial({ color: 0x4a4c50, roughness: 0.65 });
 function ctAppliance(holder, c, t) {
   const b = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); holder.add(m); return m; };
   if (c.kind === 'sink') {
@@ -258,10 +266,10 @@ function ctAppliance(holder, c, t) {
     const post = cyl(10, 240, applSteelMat); post.position.set(c.cx, t + 130, zb); holder.add(post);
     const spout = cyl(9, 170, applSteelMat); spout.rotation.x = Math.PI / 2; spout.position.set(c.cx, t + 250, zb + 85); holder.add(spout);
   } else {
-    b(c.ow, 6, c.od, applDarkMat, c.cx, t + 3, c.zc);
+    b(c.ow, 6, c.od, ctHobMat, c.cx, t + 3, c.zc);
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz], i) => {
       const r = (i === 1 || i === 2) ? 80 : 65;
-      const d = cyl(r, 1, applSteelMat); d.position.set(c.cx + sx * c.ow * 0.22, t + 6.6, c.zc + sz * c.od * 0.22); holder.add(d);
+      const d = cyl(r, 1, ctZoneMat); d.position.set(c.cx + sx * c.ow * 0.22, t + 6.6, c.zc + sz * c.od * 0.22); holder.add(d);
     });
   }
 }
@@ -299,7 +307,7 @@ function ctMakeRun(depth, L, cuts) {
     sp.position.set(L / 2, t + 25, 5);
     holder.add(sp);
   }
-  holder.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.raycast = () => {}; } });
+  holder.traverse(o => { if (o.isMesh && o.material === ctMat) ctUV(o, L * 0.37); if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.raycast = () => {}; } });
   return holder;
 }
 
@@ -328,6 +336,7 @@ function ctMakeApron(r, tOff) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, a.h, 10), mat);
     m.position.set((a.x0 + a.x1) / 2, tOff + a.h / 2, 5);
     m.castShadow = true; m.receiveShadow = true; m.raycast = () => {};
+    if (mat === ctMat) ctUV(m, (r.end - r.start) * 0.37);
     holder.add(m);
   });
   return holder;
@@ -351,6 +360,7 @@ function ctSideApron() {
     const b = new THREE.Mesh(new THREE.BoxGeometry(10, CT.apronH, depth), mat);
     b.position.set(left ? 5 : wallLength - 5, y + CT.apronH / 2, depth / 2);
     b.castShadow = true; b.receiveShadow = true; b.raycast = () => {};
+    if (mat === ctMat) ctUV(b);
     holder.add(b);
   });
   return holder;
@@ -389,7 +399,7 @@ function ctRebuild() {
 
 let ctLastSig = '', ctLastBuild = 0;
 function ctSignature() {
-  return JSON.stringify([CT.on, CT.type, CT.thick, CT.overhang, CT.splash, wallLength, roomDepth,
+  return JSON.stringify([ctCurrentDecor().pat === 'wood', CT.on, CT.type, CT.thick, CT.overhang, CT.splash, wallLength, roomDepth,
     CT.apronSame, CT.apronColor, CT.apronH, CT.apronMode,
     modules.map(m => { const u = m.userData; return [u.type, u.wall, u.s, u.W, u.fp, u.fpW, u.D, u.T, u.H, u.Legs_H, u.apron, u.side, u.mountY]; })]);
 }
@@ -414,7 +424,7 @@ function ctSetType(id) {
   ctApplyLook(); ctRenderUI();
 }
 function ctSetThick(v) { CT.thick = v; ctRenderUI(); }
-function ctSetDecor(i) { CT.decor = i; ctApplyLook(); ctRenderUI(); }
+function ctSetDecor(i) { const p = document.getElementById('right-panel'), y = p.scrollTop; CT.decor = i; ctApplyLook(); ctRenderUI(); p.scrollTop = y; }
 function ctSetSplash(v) { CT.splash = v; ctRenderUI(); }
 function ctLoadCustom(input) {
   if (!input.files || !input.files[0]) return;
@@ -423,6 +433,7 @@ function ctLoadCustom(input) {
   ctApplyLook(); ctRenderUI();
 }
 
+let ctQuery = '';
 function ctRenderUI() {
   const T = CT_TYPES[CT.type];
   document.getElementById('ct-on').classList.toggle('active', CT.on);
@@ -452,21 +463,18 @@ function ctRenderUI() {
   const list = ctDecorList();
   const grid = document.getElementById('ct-decors');
   grid.innerHTML = '';
+  grid.classList.add('decor-grid');
+  const woodThumb = thumbUrl(woodDecor('Дуб'));
   list.forEach((d, i) => {
-    const s = document.createElement('div');
-    s.className = 'color-circle' + (i === Math.min(CT.decor, list.length - 1) ? ' active' : '');
-    s.title = d.n;
-    if (d.pat === 'file') {
-      let ls = ''; try { ls = localStorage.getItem(ctThumbKey(d)) || ''; } catch (e) {}
-      const layers = ['url("textures/countertops/' + encodeURI(d.thumb).replace(/#/g, '%23') + '") center/cover'];
-      if (ls) layers.push('url("' + ls + '") center/cover');
-      s.style.background = layers.join(', ') + ', ' + d.base;
-    }
-    else if (d.pat === 'custom') s.style.background = `url("${d.url}") center/cover`;
-    else s.style.background = d.base;
-    s.onclick = () => ctSetDecor(i);
-    grid.appendChild(s);
+    const o = { name: d.n, color: d.base, kind: 'stone', tex: d.tex };
+    if (d.pat === 'custom') o.url = d.url;
+    else if (d.pat === 'wood') { o.url = woodThumb; o.tint = d.base; }
+    else if (d.pat === 'speckle' || d.pat === 'veins') { const c = ctMakeTexture(d).image; o.url = c.__url || (c.__url = c.toDataURL('image/jpeg', 0.7)); }
+    addSwatch(grid, o, () => ctSetDecor(i), i === Math.min(CT.decor, list.length - 1));
   });
+  const oldF = grid.parentElement.querySelector('.decor-filter'); if (oldF) ctQuery = oldF.querySelector('input').value; 
+  if (oldF) oldF.remove();
+  if (list.length > 14) { const f = decorFilter(grid, grid), inp = f.querySelector('input'); f.querySelector('.decor-chips').remove(); inp.value = ctQuery; if (ctQuery) inp.oninput(); }
   const cur = ctCurrentDecor();
   document.getElementById('ct-decor-name').textContent = cur.n;
   document.getElementById('ct-ts-box').style.display = (cur.pat === 'solid') ? 'none' : 'block';
@@ -496,12 +504,12 @@ function ctRenderUI() {
         <div class="mat-tabs three" id="ct-thick"></div>
         <h3>Декор и текстура</h3>
         <div class="color-palette" id="ct-decors"></div>
-        <div id="ct-decor-name" style="font-size:12px;color:#444;margin:-6px 0 10px;"></div>
+        <div id="ct-decor-name" style="font-size:12px;color:var(--ink2);margin:-6px 0 10px;"></div>
         <label style="display:block;margin-bottom:10px;"><span style="display:block;margin-bottom:4px;">Своя текстура (фото):</span>
           <input type="file" accept="image/*" onchange="ctLoadCustom(this)" style="font-size:11px;width:100%;"></label>
         <div id="ct-ts-box">
           <label>Масштаб рисунка: <span id="ct-ts-val">800</span> мм</label>
-          <input type="range" id="ct-ts" min="200" max="2000" step="50" value="800">
+          <input type="range" id="ct-ts" min="200" max="3200" step="10" value="800">
         </div>
         <label style="margin-top:10px;">Свес спереди: <span id="ct-ov-val">20</span> мм</label>
         <input type="range" id="ct-ov" min="0" max="50" step="5" value="20">
@@ -510,8 +518,8 @@ function ctRenderUI() {
           <div class="mat-tab" id="ct-sp-off" onclick="ctSetSplash(false)">Нет</div>
           <div class="mat-tab" id="ct-sp-on" onclick="ctSetSplash(true)">Есть</div>
         </div>
-        <div id="ct-info" style="font-size:12px;color:#444;"></div>
-        <div id="ct-note" style="font-size:11px;color:#888;line-height:1.4;margin-top:6px;"></div>
+        <div id="ct-info" style="font-size:12px;color:var(--ink2);"></div>
+        <div id="ct-note" style="font-size:11px;color:var(--ink2);line-height:1.4;margin-top:6px;"></div>
       </div>
     </div>`;
   const interior = [...panel.querySelectorAll('details.acc')].find(d => d.textContent.includes('Интерьер'));

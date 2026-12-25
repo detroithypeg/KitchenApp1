@@ -1,552 +1,113 @@
+// Файл создаёт make_textures.py. w и h — настоящий размер рисунка в мм.
 const MDF_AGT = [
- {
-  "name": "300 inox (382x830mm)",
-  "file": "../mdf_agt/300 inox (382x830mm).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "3005",
-  "file": "../mdf_agt/3005.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "3006",
-  "file": "../mdf_agt/3006.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "3007",
-  "file": "../mdf_agt/3007.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "3008",
-  "file": "../mdf_agt/3008.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "3009",
-  "file": "../mdf_agt/3009.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "3010 Pearl Black  ",
-  "file": "../mdf_agt/3010 Pearl Black  .jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "3011 London Blues ",
-  "file": "../mdf_agt/3011 London Blues .jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "3012 Snow white  ",
-  "file": "../mdf_agt/3012 Snow white  .jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "3013 Brezee Beige  ",
-  "file": "../mdf_agt/3013 Brezee Beige  .jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "3014 Cloudy Grey  ",
-  "file": "../mdf_agt/3014 Cloudy Grey  .jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "3015 Macaron Green  ",
-  "file": "../mdf_agt/3015 Macaron Green  .jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "3016 Pinky Daisy  ",
-  "file": "../mdf_agt/3016 Pinky Daisy  .jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "3017 Timeless Grey  ",
-  "file": "../mdf_agt/3017 Timeless Grey  .jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "3018 Moonlight  ",
-  "file": "../mdf_agt/3018 Moonlight  .jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "3019 Sahara Cream  ",
-  "file": "../mdf_agt/3019 Sahara Cream  .jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "3020 Safari Grey  ",
-  "file": "../mdf_agt/3020 Safari Grey  .jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "3021 Ice Grey  ",
-  "file": "../mdf_agt/3021 Ice Grey  .jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "3022 Royal Grey  ",
-  "file": "../mdf_agt/3022 Royal Grey  .jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "3023 Dolphin Grey  ",
-  "file": "../mdf_agt/3023 Dolphin Grey  .jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "3024 Pebble Grey  ",
-  "file": "../mdf_agt/3024 Pebble Grey  .jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "3025 Bitter  ",
-  "file": "../mdf_agt/3025 Bitter  .jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "3026 Rustic Red  ",
-  "file": "../mdf_agt/3026 Rustic Red  .jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "3027 Forest Green  ",
-  "file": "../mdf_agt/3027 Forest Green  .jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "3028 Pearl White  ",
-  "file": "../mdf_agt/3028 Pearl White  .jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "3028 Pearl White ",
-  "file": "../mdf_agt/3028 Pearl White .jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "3029 Glamorous Pacific",
-  "file": "../mdf_agt/3029 Glamorous Pacific.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "368 desert cream (382x830mm)",
-  "file": "../mdf_agt/368 desert cream (382x830mm).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "374 Beyaz Gri Country",
-  "file": "../mdf_agt/374 Beyaz Gri Country.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "378   685    light linen     (382x830mm)",
-  "file": "../mdf_agt/378   685    light linen     (382x830mm).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "379   686    dark linen     (382x830mm)",
-  "file": "../mdf_agt/379   686    dark linen     (382x830mm).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "380 brown leather",
-  "file": "../mdf_agt/380 brown leather.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "381 cream leather",
-  "file": "../mdf_agt/381 cream leather.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "382",
-  "file": "../mdf_agt/382.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "383",
-  "file": "../mdf_agt/383.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "384",
-  "file": "../mdf_agt/384.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "385",
-  "file": "../mdf_agt/385.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "386",
-  "file": "../mdf_agt/386.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "387",
-  "file": "../mdf_agt/387.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "388",
-  "file": "../mdf_agt/388.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "389",
-  "file": "../mdf_agt/389.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "390",
-  "file": "../mdf_agt/390.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "391",
-  "file": "../mdf_agt/391.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "393 Матовый Камень (1500х1500 pix) Matt Stone Art",
-  "file": "../mdf_agt/393 Матовый Камень (1500х1500 pix) Matt Stone Art.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "394",
-  "file": "../mdf_agt/394.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "395 Picasso Gold",
-  "file": "../mdf_agt/395 Picasso Gold.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "396",
-  "file": "../mdf_agt/396.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "600  red HG   (800x600pix)",
-  "file": "../mdf_agt/600  red HG   (800x600pix).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "6002 new black HG (800x600pix)",
-  "file": "../mdf_agt/6002 new black HG (800x600pix).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "6003 Порте Серебро (1500х1500 pix) Porte Silver",
-  "file": "../mdf_agt/6003 Порте Серебро (1500х1500 pix) Porte Silver.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "6004 Порте Белый Жемчуг (1500х1500 pix) Porte Pearl White",
-  "file": "../mdf_agt/6004 Порте Белый Жемчуг (1500х1500 pix) Porte Pearl White.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "6005 Порте Золото (1500х1500 pix) Porte Dore",
-  "file": "../mdf_agt/6005 Порте Золото (1500х1500 pix) Porte Dore.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "6008",
-  "file": "../mdf_agt/6008.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "601  white HG   (800x600pix)",
-  "file": "../mdf_agt/601  white HG   (800x600pix).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "602 european teak",
-  "file": "../mdf_agt/602 european teak.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "603 metallic elm HG",
-  "file": "../mdf_agt/603 metallic elm HG.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "604 ebony HG",
-  "file": "../mdf_agt/604 ebony HG.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "605 cream HG   (800x600pix)",
-  "file": "../mdf_agt/605 cream HG   (800x600pix).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "608 anthracite (800x600pix)",
-  "file": "../mdf_agt/608 anthracite (800x600pix).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "609 white oak HG",
-  "file": "../mdf_agt/609 white oak HG.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "612 Оранжевый (Orange)  (800x600pix) HG",
-  "file": "../mdf_agt/612 Оранжевый (Orange)  (800x600pix) HG.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "615 bordeaux HG (800x600pix)",
-  "file": "../mdf_agt/615 bordeaux HG (800x600pix).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "620 brown HG (800x600pix)",
-  "file": "../mdf_agt/620 brown HG (800x600pix).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "622 damson (800x600pix)",
-  "file": "../mdf_agt/622 damson (800x600pix).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "623 vison HG   (800x600pix)",
-  "file": "../mdf_agt/623 vison HG   (800x600pix).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "633",
-  "file": "../mdf_agt/633.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "640 honey mist HG (800x600pix)",
-  "file": "../mdf_agt/640 honey mist HG (800x600pix).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "641 crocodile",
-  "file": "../mdf_agt/641 crocodile.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "645 olive green HG (800x600pix)",
-  "file": "../mdf_agt/645 olive green HG (800x600pix).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "647 bianco HG   (800x600pix)",
-  "file": "../mdf_agt/647 bianco HG   (800x600pix).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "651 Emperador brown HG",
-  "file": "../mdf_agt/651 Emperador brown HG.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "653 Terra brown HG",
-  "file": "../mdf_agt/653 Terra brown HG.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "654",
-  "file": "../mdf_agt/654.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "661",
-  "file": "../mdf_agt/661.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "662",
-  "file": "../mdf_agt/662.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "663",
-  "file": "../mdf_agt/663.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "664",
-  "file": "../mdf_agt/664.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "665",
-  "file": "../mdf_agt/665.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "667",
-  "file": "../mdf_agt/667.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "670 white HG (800x600pix)",
-  "file": "../mdf_agt/670 white HG (800x600pix).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "674",
-  "file": "../mdf_agt/674.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "675",
-  "file": "../mdf_agt/675.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "676",
-  "file": "../mdf_agt/676.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "677 800x600pix",
-  "file": "../mdf_agt/677 800x600pix.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "678 cream HG (800x600pix)",
-  "file": "../mdf_agt/678 cream HG (800x600pix).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "679 dore HG (800x600pix)",
-  "file": "../mdf_agt/679 dore HG (800x600pix).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "680 TERRA STAR HG",
-  "file": "../mdf_agt/680 TERRA STAR HG.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "681 KREM STAR HG",
-  "file": "../mdf_agt/681 KREM STAR HG.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "683",
-  "file": "../mdf_agt/683.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "687",
-  "file": "../mdf_agt/687.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "688",
-  "file": "../mdf_agt/688.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "689",
-  "file": "../mdf_agt/689.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "694",
-  "file": "../mdf_agt/694.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "695",
-  "file": "../mdf_agt/695.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "696",
-  "file": "../mdf_agt/696.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "699 белый металлик (metallic white) HG",
-  "file": "../mdf_agt/699 белый металлик (metallic white) HG.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "723 black ST (800x600pix)",
-  "file": "../mdf_agt/723 black ST (800x600pix).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "726 storm grey ST (800x600pix)",
-  "file": "../mdf_agt/726 storm grey ST (800x600pix).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "727 sand beige ST (800x600pix)",
-  "file": "../mdf_agt/727 sand beige ST (800x600pix).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "728 stone grey ST (800x600pix)",
-  "file": "../mdf_agt/728 stone grey ST (800x600pix).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "729 new grey ST (800x600pix)",
-  "file": "../mdf_agt/729 new grey ST (800x600pix).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "730 cream ST (800x600pix)",
-  "file": "../mdf_agt/730 cream ST (800x600pix).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "732 vison ST (800x600pix)",
-  "file": "../mdf_agt/732 vison ST (800x600pix).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "733 mocca ST (800x600pix)",
-  "file": "../mdf_agt/733 mocca ST (800x600pix).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "734  white ST (800x600pix)",
-  "file": "../mdf_agt/734  white ST (800x600pix).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "735 relax greeen ST (800x600pix)",
-  "file": "../mdf_agt/735 relax greeen ST (800x600pix).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "736 ocean blue ST (800x600pix)",
-  "file": "../mdf_agt/736 ocean blue ST (800x600pix).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "737",
-  "file": "../mdf_agt/737.jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "738 clay ST (800x600pix)",
-  "file": "../mdf_agt/738 clay ST (800x600pix).jpg",
-  "scaleMm": 1000
- },
- {
-  "name": "878 new vison HG (800x600pix)",
-  "file": "../mdf_agt/878 new vison HG (800x600pix).jpg",
-  "scaleMm": 1000
- }
+{"name": "300 inox", "file": "../mdf_agt/300 inox (382x830mm).jpg", "kind": "solid", "color": "#8f8d81"},
+{"name": "3005", "file": "../mdf_agt/3005.jpg", "kind": "stone", "color": "#d8d5c5", "tex": "ad5e290dba", "w": 900, "h": 675},
+{"name": "3006", "file": "../mdf_agt/3006.jpg", "kind": "stone", "color": "#f5f5f5", "tex": "af7130fbcb", "w": 900, "h": 675},
+{"name": "3007", "file": "../mdf_agt/3007.jpg", "kind": "stone", "color": "#665b47", "tex": "a0f3094a2c", "w": 900, "h": 675},
+{"name": "3008", "file": "../mdf_agt/3008.jpg", "kind": "stone", "color": "#a49a86", "tex": "a0e58d31d5", "w": 900, "h": 675},
+{"name": "3009", "file": "../mdf_agt/3009.jpg", "kind": "stone", "color": "#313131", "tex": "ab6a29b425", "w": 900, "h": 675},
+{"name": "3010 Pearl Black", "file": "../mdf_agt/3010 Pearl Black  .jpg", "kind": "solid", "color": "#1e1e1c"},
+{"name": "3011 London Blues", "file": "../mdf_agt/3011 London Blues .jpg", "kind": "solid", "color": "#000522"},
+{"name": "3012 Snow white", "file": "../mdf_agt/3012 Snow white  .jpg", "kind": "solid", "color": "#fdfdfd"},
+{"name": "3013 Brezee Beige", "file": "../mdf_agt/3013 Brezee Beige  .jpg", "kind": "solid", "color": "#bab09d"},
+{"name": "3014 Cloudy Grey", "file": "../mdf_agt/3014 Cloudy Grey  .jpg", "kind": "solid", "color": "#676660"},
+{"name": "3015 Macaron Green", "file": "../mdf_agt/3015 Macaron Green  .jpg", "kind": "solid", "color": "#b0c0c1"},
+{"name": "3016 Pinky Daisy", "file": "../mdf_agt/3016 Pinky Daisy  .jpg", "kind": "solid", "color": "#bfa49f"},
+{"name": "3017 Timeless Grey", "file": "../mdf_agt/3017 Timeless Grey  .jpg", "kind": "solid", "color": "#8e8f86"},
+{"name": "3018 Moonlight", "file": "../mdf_agt/3018 Moonlight  .jpg", "kind": "solid", "color": "#e4e4e4"},
+{"name": "3019 Sahara Cream", "file": "../mdf_agt/3019 Sahara Cream  .jpg", "kind": "solid", "color": "#e0e0d4"},
+{"name": "3020 Safari Grey", "file": "../mdf_agt/3020 Safari Grey  .jpg", "kind": "solid", "color": "#a09586"},
+{"name": "3021 Ice Grey", "file": "../mdf_agt/3021 Ice Grey  .jpg", "kind": "solid", "color": "#bdbeb6"},
+{"name": "3022 Royal Grey", "file": "../mdf_agt/3022 Royal Grey  .jpg", "kind": "solid", "color": "#605f58"},
+{"name": "3023 Dolphin Grey", "file": "../mdf_agt/3023 Dolphin Grey  .jpg", "kind": "solid", "color": "#585858"},
+{"name": "3024 Pebble Grey", "file": "../mdf_agt/3024 Pebble Grey  .jpg", "kind": "solid", "color": "#757370"},
+{"name": "3025 Bitter", "file": "../mdf_agt/3025 Bitter  .jpg", "kind": "solid", "color": "#3d3839"},
+{"name": "3026 Rustic Red", "file": "../mdf_agt/3026 Rustic Red  .jpg", "kind": "solid", "color": "#5e2827"},
+{"name": "3027 Forest Green", "file": "../mdf_agt/3027 Forest Green  .jpg", "kind": "solid", "color": "#606867"},
+{"name": "3028 Pearl White", "file": "../mdf_agt/3028 Pearl White  .jpg", "kind": "solid", "color": "#fffffd"},
+{"name": "3028 Pearl White", "file": "../mdf_agt/3028 Pearl White .jpg", "kind": "solid", "color": "#f9f9f9"},
+{"name": "3029 Glamorous Pacific", "file": "../mdf_agt/3029 Glamorous Pacific.jpg", "kind": "solid", "color": "#38505e"},
+{"name": "368 desert cream", "file": "../mdf_agt/368 desert cream (382x830mm).jpg", "kind": "wood", "color": "#e3deca", "tex": "a22e6bbf82", "w": 344, "h": 747},
+{"name": "374 Beyaz Gri Country", "file": "../mdf_agt/374 Beyaz Gri Country.jpg", "kind": "wood", "color": "#ddd7d0", "tex": "aed03145c5", "w": 720, "h": 900},
+{"name": "378 685 light linen", "file": "../mdf_agt/378   685    light linen     (382x830mm).jpg", "kind": "wood", "color": "#8c8676", "tex": "a98448ca95", "w": 747, "h": 344},
+{"name": "379 686 dark linen", "file": "../mdf_agt/379   686    dark linen     (382x830mm).jpg", "kind": "stone", "color": "#4e483d", "tex": "a3200d3eee", "w": 344, "h": 747},
+{"name": "380 brown leather", "file": "../mdf_agt/380 brown leather.jpg", "kind": "stone", "color": "#3b3327", "tex": "ae886d5023", "w": 900, "h": 900},
+{"name": "381 cream leather", "file": "../mdf_agt/381 cream leather.jpg", "kind": "stone", "color": "#dad7c1", "tex": "a66e0ebba7", "w": 900, "h": 900},
+{"name": "382", "file": "../mdf_agt/382.jpg", "kind": "wood", "color": "#775e38", "tex": "a0af345055", "w": 477, "h": 900},
+{"name": "383", "file": "../mdf_agt/383.jpg", "kind": "solid", "color": "#dddcd8"},
+{"name": "384", "file": "../mdf_agt/384.jpg", "kind": "solid", "color": "#525045"},
+{"name": "385", "file": "../mdf_agt/385.jpg", "kind": "solid", "color": "#e9e1af"},
+{"name": "386", "file": "../mdf_agt/386.jpg", "kind": "solid", "color": "#583e2c"},
+{"name": "387", "file": "../mdf_agt/387.jpg", "kind": "solid", "color": "#8d8c7a"},
+{"name": "388", "file": "../mdf_agt/388.jpg", "kind": "wood", "color": "#8d7c58", "tex": "ac1535894f", "w": 595, "h": 900},
+{"name": "389", "file": "../mdf_agt/389.jpg", "kind": "wood", "color": "#5a5142", "tex": "a3c34026bb", "w": 640, "h": 900},
+{"name": "390", "file": "../mdf_agt/390.jpg", "kind": "stone", "color": "#b7babd", "tex": "ae716dd544", "w": 900, "h": 595},
+{"name": "391", "file": "../mdf_agt/391.jpg", "kind": "stone", "color": "#d4cbbe", "tex": "ac6df48f85", "w": 900, "h": 593},
+{"name": "393 Матовый Камень Matt Stone Art", "file": "../mdf_agt/393 Матовый Камень (1500х1500 pix) Matt Stone Art.jpg", "kind": "stone", "color": "#423f3f", "tex": "a575c70766", "w": 900, "h": 900},
+{"name": "394", "file": "../mdf_agt/394.jpg", "kind": "solid", "color": "#655c4b"},
+{"name": "395 Picasso Gold", "file": "../mdf_agt/395 Picasso Gold.jpg", "kind": "solid", "color": "#a2995a"},
+{"name": "396", "file": "../mdf_agt/396.jpg", "kind": "solid", "color": "#3c3326"},
+{"name": "600 red HG", "file": "../mdf_agt/600  red HG   (800x600pix).jpg", "kind": "solid", "color": "#6f1414"},
+{"name": "6002 new black HG", "file": "../mdf_agt/6002 new black HG (800x600pix).jpg", "kind": "solid", "color": "#000000"},
+{"name": "6003 Порте Серебро Porte Silver", "file": "../mdf_agt/6003 Порте Серебро (1500х1500 pix) Porte Silver.jpg", "kind": "wood", "color": "#7b7d78", "tex": "a40f20cce4", "w": 900, "h": 900},
+{"name": "6004 Порте Белый Жемчуг Porte Pearl White", "file": "../mdf_agt/6004 Порте Белый Жемчуг (1500х1500 pix) Porte Pearl White.jpg", "kind": "wood", "color": "#f6f8e8", "tex": "af42601d34", "w": 900, "h": 900},
+{"name": "6005 Порте Золото Porte Dore", "file": "../mdf_agt/6005 Порте Золото (1500х1500 pix) Porte Dore.jpg", "kind": "wood", "color": "#a2874b", "tex": "aa7d20cc1c", "w": 900, "h": 900},
+{"name": "6008", "file": "../mdf_agt/6008.jpg", "kind": "solid", "color": "#d1d0c2"},
+{"name": "601 white HG", "file": "../mdf_agt/601  white HG   (800x600pix).jpg", "kind": "solid", "color": "#f0eeee"},
+{"name": "602 european teak", "file": "../mdf_agt/602 european teak.jpg", "kind": "wood", "color": "#3b2f1f", "tex": "ad19d7e90e", "w": 729, "h": 900},
+{"name": "603 metallic elm HG", "file": "../mdf_agt/603 metallic elm HG.jpg", "kind": "wood", "color": "#2a2823", "tex": "a251293137", "w": 722, "h": 900},
+{"name": "604 ebony HG", "file": "../mdf_agt/604 ebony HG.jpg", "kind": "wood", "color": "#3c311a", "tex": "ac40803fe5", "w": 710, "h": 900},
+{"name": "605 cream HG", "file": "../mdf_agt/605 cream HG   (800x600pix).jpg", "kind": "solid", "color": "#ece8d8"},
+{"name": "608 anthracite", "file": "../mdf_agt/608 anthracite (800x600pix).jpg", "kind": "stone", "color": "#4c4d48", "tex": "ab3743f59d", "w": 900, "h": 675},
+{"name": "609 white oak HG", "file": "../mdf_agt/609 white oak HG.jpg", "kind": "wood", "color": "#938465", "tex": "a9cc741be5", "w": 711, "h": 900},
+{"name": "612 Оранжевый (Orange) HG", "file": "../mdf_agt/612 Оранжевый (Orange)  (800x600pix) HG.jpg", "kind": "solid", "color": "#b85802"},
+{"name": "615 bordeaux HG", "file": "../mdf_agt/615 bordeaux HG (800x600pix).jpg", "kind": "solid", "color": "#40272a"},
+{"name": "620 brown HG", "file": "../mdf_agt/620 brown HG (800x600pix).jpg", "kind": "solid", "color": "#342b1c"},
+{"name": "622 damson", "file": "../mdf_agt/622 damson (800x600pix).jpg", "kind": "solid", "color": "#312531"},
+{"name": "623 vison HG", "file": "../mdf_agt/623 vison HG   (800x600pix).jpg", "kind": "solid", "color": "#897d65"},
+{"name": "633", "file": "../mdf_agt/633.jpg", "kind": "wood", "color": "#6d6651", "tex": "ad6ceaec5a", "w": 786, "h": 900},
+{"name": "640 honey mist HG", "file": "../mdf_agt/640 honey mist HG (800x600pix).jpg", "kind": "stone", "color": "#a29674", "tex": "ae708e3bb3", "w": 900, "h": 675},
+{"name": "641 crocodile", "file": "../mdf_agt/641 crocodile.jpg", "kind": "solid", "color": "#e0ddc7"},
+{"name": "645 olive green HG", "file": "../mdf_agt/645 olive green HG (800x600pix).jpg", "kind": "solid", "color": "#91944b"},
+{"name": "647 bianco HG", "file": "../mdf_agt/647 bianco HG   (800x600pix).jpg", "kind": "solid", "color": "#e8e8e2"},
+{"name": "651 Emperador brown HG", "file": "../mdf_agt/651 Emperador brown HG.jpg", "kind": "stone", "color": "#443d2f", "tex": "a5e229d49d", "w": 730, "h": 900},
+{"name": "653 Terra brown HG", "file": "../mdf_agt/653 Terra brown HG.jpg", "kind": "stone", "color": "#564837", "tex": "aa9c75e296", "w": 545, "h": 900},
+{"name": "654", "file": "../mdf_agt/654.jpg", "kind": "wood", "color": "#a59a7f", "tex": "a8fe2c9c08", "w": 710, "h": 900},
+{"name": "661", "file": "../mdf_agt/661.jpg", "kind": "wood", "color": "#212121", "tex": "ae05a59807", "w": 900, "h": 706},
+{"name": "662", "file": "../mdf_agt/662.jpg", "kind": "wood", "color": "#dedede", "tex": "a80439fbb2", "w": 900, "h": 706},
+{"name": "663", "file": "../mdf_agt/663.jpg", "kind": "wood", "color": "#472d3a", "tex": "a08e493116", "w": 900, "h": 706},
+{"name": "664", "file": "../mdf_agt/664.jpg", "kind": "wood", "color": "#e6e3e1", "tex": "ac811e931c", "w": 900, "h": 675},
+{"name": "665", "file": "../mdf_agt/665.jpg", "kind": "wood", "color": "#171b1d", "tex": "a9621d576d", "w": 900, "h": 675},
+{"name": "667", "file": "../mdf_agt/667.jpg", "kind": "solid", "color": "#c3bfa9"},
+{"name": "670 white HG", "file": "../mdf_agt/670 white HG (800x600pix).jpg", "kind": "stone", "color": "#dadada", "tex": "a518f7f191", "w": 900, "h": 675},
+{"name": "674", "file": "../mdf_agt/674.jpg", "kind": "stone", "color": "#d6d1b5", "tex": "a06fe1d01d", "w": 715, "h": 900},
+{"name": "675", "file": "../mdf_agt/675.jpg", "kind": "wood", "color": "#e4e3d3", "tex": "a760e2e90f", "w": 900, "h": 900},
+{"name": "676", "file": "../mdf_agt/676.jpg", "kind": "solid", "color": "#743c3c"},
+{"name": "677 800x600pix", "file": "../mdf_agt/677 800x600pix.jpg", "kind": "stone", "color": "#050503", "tex": "a8f48f8a14", "w": 900, "h": 675},
+{"name": "678 cream HG", "file": "../mdf_agt/678 cream HG (800x600pix).jpg", "kind": "stone", "color": "#dfdcd0", "tex": "a0537a0b31", "w": 900, "h": 675},
+{"name": "679 dore HG", "file": "../mdf_agt/679 dore HG (800x600pix).jpg", "kind": "stone", "color": "#777050", "tex": "a4131b763a", "w": 900, "h": 675},
+{"name": "680 TERRA STAR HG", "file": "../mdf_agt/680 TERRA STAR HG.jpg", "kind": "stone", "color": "#3e361d", "tex": "a89280ffe5", "w": 625, "h": 900},
+{"name": "681 KREM STAR HG", "file": "../mdf_agt/681 KREM STAR HG.jpg", "kind": "stone", "color": "#aeac99", "tex": "a110e9a3eb", "w": 639, "h": 900},
+{"name": "683", "file": "../mdf_agt/683.jpg", "kind": "wood", "color": "#959595", "tex": "a327378797", "w": 900, "h": 900},
+{"name": "687", "file": "../mdf_agt/687.jpg", "kind": "solid", "color": "#a4a082"},
+{"name": "688", "file": "../mdf_agt/688.jpg", "kind": "solid", "color": "#6e5f43"},
+{"name": "689", "file": "../mdf_agt/689.jpg", "kind": "solid", "color": "#686f8a"},
+{"name": "694", "file": "../mdf_agt/694.jpg", "kind": "wood", "color": "#deded9", "tex": "af29928151", "w": 882, "h": 900},
+{"name": "695", "file": "../mdf_agt/695.jpg", "kind": "wood", "color": "#262626", "tex": "a1d6b748e6", "w": 882, "h": 900},
+{"name": "696", "file": "../mdf_agt/696.jpg", "kind": "wood", "color": "#6b5841", "tex": "a5d046e51d", "w": 882, "h": 900},
+{"name": "699 белый металлик (metallic white) HG", "file": "../mdf_agt/699 белый металлик (metallic white) HG.jpg", "kind": "solid", "color": "#efeee5"},
+{"name": "723 black ST", "file": "../mdf_agt/723 black ST (800x600pix).jpg", "kind": "solid", "color": "#000000"},
+{"name": "726 storm grey ST", "file": "../mdf_agt/726 storm grey ST (800x600pix).jpg", "kind": "solid", "color": "#61645f"},
+{"name": "727 sand beige ST", "file": "../mdf_agt/727 sand beige ST (800x600pix).jpg", "kind": "solid", "color": "#c3b998"},
+{"name": "728 stone grey ST", "file": "../mdf_agt/728 stone grey ST (800x600pix).jpg", "kind": "solid", "color": "#89887b"},
+{"name": "729 new grey ST", "file": "../mdf_agt/729 new grey ST (800x600pix).jpg", "kind": "solid", "color": "#bdbda5"},
+{"name": "730 cream ST", "file": "../mdf_agt/730 cream ST (800x600pix).jpg", "kind": "solid", "color": "#e8e1c5"},
+{"name": "732 vison ST", "file": "../mdf_agt/732 vison ST (800x600pix).jpg", "kind": "solid", "color": "#a7a087"},
+{"name": "733 mocca ST", "file": "../mdf_agt/733 mocca ST (800x600pix).jpg", "kind": "solid", "color": "#3e3526"},
+{"name": "734 white ST", "file": "../mdf_agt/734  white ST (800x600pix).jpg", "kind": "solid", "color": "#ffffff"},
+{"name": "735 relax greeen ST", "file": "../mdf_agt/735 relax greeen ST (800x600pix).jpg", "kind": "solid", "color": "#a5aba0"},
+{"name": "736 ocean blue ST", "file": "../mdf_agt/736 ocean blue ST (800x600pix).jpg", "kind": "solid", "color": "#97a0ad"},
+{"name": "737", "file": "../mdf_agt/737.jpg", "kind": "wood", "color": "#6a5f3d", "tex": "ad64f30e03", "w": 634, "h": 900},
+{"name": "738 clay ST", "file": "../mdf_agt/738 clay ST (800x600pix).jpg", "kind": "solid", "color": "#794e41"},
+{"name": "878 new vison HG", "file": "../mdf_agt/878 new vison HG (800x600pix).jpg", "kind": "solid", "color": "#90876b"}
 ];
